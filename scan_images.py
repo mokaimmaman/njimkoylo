@@ -614,7 +614,8 @@ class OnnxKoreanRecognizer:
                 continue
             ratio = cw / float(ch)
             rw = min(target_w, max(1, int(math.ceil(img_h * ratio))))
-            resized = cv2.resize(c, (rw, img_h), interpolation=cv2.INTER_LINEAR)
+            interp = cv2.INTER_CUBIC if ch < img_h else cv2.INTER_AREA
+            resized = cv2.resize(c, (rw, img_h), interpolation=interp)
             # PaddleOCR standard normalization: BGR/255 -> (x - 0.5) / 0.5
             norm = (resized.astype(np.float32) / 255.0 - 0.5) / 0.5
             batch[i, :, :, :rw] = norm.transpose((2, 0, 1))
@@ -697,16 +698,27 @@ def filter_korean_lines(
     Filter genuine Korean (Hangul) text lines.
     Each item is (ko_text, ko_score, ch_text, ch_score).
     """
+    def _vetoed_by_ch(hg_len: int, ko_sc: float, ch_txt: str, ch_sc: float) -> bool:
+        st = (ch_txt or "").strip()
+        han = HAN_RE.findall(st)
+        # Skip if Chinese rec was clearly more confident with matching/longer Hanzi
+        if len(han) >= 2 and (len(han) >= 3 or len(han) >= hg_len):
+            if ch_sc >= 0.82 and ch_sc >= ko_sc + 0.08:
+                return True
+        # Skip low-res English/numeric line when Chinese rec reads cleaner pure ASCII
+        if st and PURE_ASCII_RE.match(st) and ch_sc >= 0.75 and ch_sc >= ko_sc + 0.14:
+            return True
+        return False
+
     strong = 0
     for ko_txt, ko_sc, ch_txt, ch_sc in ko_recs:
-        hg = HANGUL_RE.findall(ko_txt)
-        han = HAN_RE.findall(ch_txt)
-        # Skip if Chinese rec was significantly more confident with real multi-char Hanzi
-        if len(han) >= 2 and ch_sc >= 0.82 and ch_sc > ko_sc + 0.08:
+        t = (ko_txt or "").strip()
+        hg = HANGUL_RE.findall(t)
+        if not hg or _vetoed_by_ch(len(hg), ko_sc, ch_txt, ch_sc):
             continue
-        if len(hg) >= 2 and ko_sc >= 0.72:
-            if len(set(hg)) == 1 and len(ko_txt.strip()) == len(hg) and ko_sc < 0.85:
-                continue
+        if len(set(hg)) == 1 and len(t) == len(hg) and ko_sc < 0.85:
+            continue
+        if (len(hg) >= 3 and ko_sc >= 0.54) or (len(hg) == 2 and ko_sc >= 0.62):
             strong += 1
 
     accepted: List[str] = []
@@ -716,23 +728,27 @@ def filter_korean_lines(
         hg = HANGUL_RE.findall(t)
         if not hg:
             continue
-        han = HAN_RE.findall(ch_txt)
-        if len(han) >= 2 and ch_sc >= 0.80 and ch_sc >= ko_sc + 0.06:
+        if _vetoed_by_ch(len(hg), ko_sc, ch_txt, ch_sc):
             continue
         if len(hg) == 1:
             ch = hg[0]
             if ch in NOISY_SINGLE_HANGUL and strong == 0:
                 continue
-            if strong == 0 and ko_sc < 0.92:
+            if strong == 0 and ko_sc < 0.90:
                 continue
-            if strong > 0 and ko_sc < 0.80:
+            if strong > 0 and ko_sc < 0.78:
                 continue
             if ch_sc >= ko_sc - 0.08 and len(ch_txt.strip()) >= 1:
+                continue
+        elif len(hg) == 2:
+            if len(set(hg)) == 1 and len(t) == len(hg) and ko_sc < 0.84:
+                continue
+            if ko_sc < 0.58:
                 continue
         else:
             if len(set(hg)) == 1 and len(t) == len(hg) and ko_sc < 0.84:
                 continue
-            if ko_sc < 0.68:
+            if ko_sc < 0.50:
                 continue
         accepted.append(t)
         total_chars += len(hg)
@@ -1271,8 +1287,8 @@ class WomanDetectorEngine:
     def scan_slices(
         self,
         slices_bgr: Sequence[np.ndarray],
-        high_thr: float = 0.55,
-        maybe_thr: float = 0.30,
+        high_thr: float = 0.30,
+        maybe_thr: float = 0.22,
         max_crops: int = 12,
     ) -> Dict[str, Any]:
         # Each candidate: (priority_score, source, det_conf, crop_bgr)
@@ -1368,7 +1384,8 @@ class WomanDetectorEngine:
             # Strong face detection with surrounding product clutter (e.g. tiny box-printed face)
             if src == "yunet" and det_conf >= 0.72 and p_nh < 0.85:
                 any_real_human = True
-                eff_w = max(p_w, min(maybe_thr + 0.08, p_w_cond * 0.55) if p_w_cond >= 0.55 else p_w)
+                yunet_cap = max(0.38, maybe_thr + 0.08)
+                eff_w = max(p_w, min(yunet_cap, p_w_cond * 0.55) if p_w_cond >= 0.55 else p_w)
                 best_woman = max(best_woman, eff_w)
                 best_child_girl = max(best_child_girl, p_g)
                 best_man = max(best_man, p_m)
@@ -2492,8 +2509,8 @@ def add_model_args(p: argparse.ArgumentParser) -> None:
     p.add_argument("--clip-temp", type=float, default=42.0, help="Softmax temperature for CLIP/SigLIP group prototypes")
     p.add_argument("--yolo-conf", type=float, default=0.18, help="YOLO person confidence threshold")
     p.add_argument("--yunet-conf", type=float, default=0.55, help="YuNet face confidence threshold")
-    p.add_argument("--woman-high-threshold", type=float, default=0.55, help="Score threshold for has_woman=true")
-    p.add_argument("--woman-maybe-threshold", type=float, default=0.30, help="Score threshold for has_woman=maybe")
+    p.add_argument("--woman-high-threshold", type=float, default=0.30, help="Score threshold for has_woman=true")
+    p.add_argument("--woman-maybe-threshold", type=float, default=0.22, help="Score threshold for has_woman=maybe")
     p.add_argument("--no-korean", action="store_true", help="Disable Korean PP-OCRv5 recognizer")
     p.add_argument("--no-clip", action="store_true", help="Disable CLIP/SigLIP (detector-only test mode)")
     p.add_argument("--cpu-threads", type=int, default=0, help="ONNX/Torch CPU intra-op threads (0=auto)")
