@@ -702,13 +702,13 @@
         </select>
 
         <span class="slider-wrap" title="আনরিভিউড AI রো-এর woman_score থ্রেশহোল্ড লাইভ পরিবর্তন">
-          High ≥ <strong id="highThrVal">0.55</strong>
-          <input type="range" id="highThrSlider" min="0.20" max="0.95" step="0.05" value="0.55" />
+          High ≥ <strong id="highThrVal">0.30</strong>
+          <input type="range" id="highThrSlider" min="0.15" max="0.95" step="0.01" value="0.30" />
         </span>
 
         <span class="slider-wrap" title="আনরিভিউড AI রো-এর maybe থ্রেশহোল্ড লাইভ পরিবর্তন">
-          Maybe ≥ <strong id="maybeThrVal">0.30</strong>
-          <input type="range" id="maybeThrSlider" min="0.10" max="0.80" step="0.05" value="0.30" />
+          Maybe ≥ <strong id="maybeThrVal">0.22</strong>
+          <input type="range" id="maybeThrSlider" min="0.05" max="0.80" step="0.01" value="0.22" />
         </span>
 
         <select id="perPageSelect" title="প্রতি পেজে ছবি">
@@ -949,8 +949,9 @@
       sort: "woman_desc",
       script: "all",
       minChars: 0,
-      highThr: 0.55,
-      maybeThr: 0.30,
+      highThr: 0.30,
+      maybeThr: 0.22,
+      thrCustomized: false,
       perPage: 80,
       page: 1,
       viewMode: "gallery", // gallery | files
@@ -983,6 +984,8 @@
       if (r.detected_by === "prev_verified") return r.has_woman;
       if (r.status === "skipped_icon" || r.status === "skipped_tiny") return "skipped";
       if (r.has_woman === "error" || r.has_woman === "unscanned") return r.has_woman;
+      // Preserve exact CSV label until the user moves a threshold slider
+      if (!state.thrCustomized) return r.has_woman || "false";
       if (r.has_woman === "child_girl") {
         // Keep child_girl unless threshold slider pushes woman_score above highThr
         if (r._wScore >= state.highThr) return "true";
@@ -1143,6 +1146,13 @@
       rows.forEach((r, idx) => { r.row_id = idx + 1; });
       state.rows = rows;
       state.datasetName = filename;
+      state.thrCustomized = false;
+      state.highThr = 0.30;
+      state.maybeThr = 0.22;
+      $("highThrSlider").value = "0.30";
+      $("maybeThrSlider").value = "0.22";
+      $("highThrVal").textContent = "0.30";
+      $("maybeThrVal").textContent = "0.22";
       state.selected.clear();
       state.brokenUrls.clear();
       state.storageKey = buildStorageKey(rows);
@@ -1762,6 +1772,7 @@
           exported_at: new Date().toISOString(),
           highThr: state.highThr,
           maybeThr: state.maybeThr,
+          thrCustomized: state.thrCustomized,
           overrides: state.overrides,
         };
         downloadText("image_review_progress.json", JSON.stringify(payload, null, 2), "application/json;charset=utf-8");
@@ -1835,6 +1846,9 @@
             state.overrides = p.overrides;
             if (typeof p.highThr === "number") { state.highThr = p.highThr; $("highThrSlider").value = p.highThr; $("highThrVal").textContent = p.highThr.toFixed(2); }
             if (typeof p.maybeThr === "number") { state.maybeThr = p.maybeThr; $("maybeThrSlider").value = p.maybeThr; $("maybeThrVal").textContent = p.maybeThr.toFixed(2); }
+            state.thrCustomized = typeof p.thrCustomized === "boolean"
+              ? p.thrCustomized
+              : (typeof p.highThr === "number" || typeof p.maybeThr === "number");
             saveOverrides();
             renderAll();
             showToast(`Progress রিস্টোর হয়েছে (${Object.keys(state.overrides).length} রো)`);
@@ -1903,6 +1917,7 @@
       else { root.setProperty("--card-min", "235px"); root.setProperty("--thumb-h", "210px"); }
     });
     $("highThrSlider").addEventListener("input", e => {
+      state.thrCustomized = true;
       state.highThr = parseFloat(e.target.value);
       if (state.maybeThr > state.highThr) {
         state.maybeThr = state.highThr;
@@ -1913,6 +1928,7 @@
       renderAll();
     });
     $("maybeThrSlider").addEventListener("input", e => {
+      state.thrCustomized = true;
       state.maybeThr = parseFloat(e.target.value);
       if (state.maybeThr > state.highThr) {
         state.highThr = state.maybeThr;
@@ -1928,16 +1944,17 @@
       state.search = "";
       state.script = "all";
       state.minChars = 0;
-      state.highThr = 0.55;
-      state.maybeThr = 0.30;
+      state.thrCustomized = false;
+      state.highThr = 0.30;
+      state.maybeThr = 0.22;
       state.page = 1;
       $("searchInput").value = "";
       $("scriptSelect").value = "all";
       $("minCharsSelect").value = "0";
-      $("highThrSlider").value = "0.55";
-      $("maybeThrSlider").value = "0.30";
-      $("highThrVal").textContent = "0.55";
-      $("maybeThrVal").textContent = "0.30";
+      $("highThrSlider").value = "0.30";
+      $("maybeThrSlider").value = "0.22";
+      $("highThrVal").textContent = "0.30";
+      $("maybeThrVal").textContent = "0.22";
       renderAll();
     });
 
