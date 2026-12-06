@@ -117,7 +117,11 @@
     .btn-maybe.active { background: var(--maybe); color: #fff; border-color: var(--maybe); }
     .btn-girl.active { background: var(--girl); color: #fff; border-color: var(--girl); }
     .btn-cjk.active { background: var(--cjk); color: #fff; border-color: var(--cjk); }
+    .btn-both.active { background: linear-gradient(135deg, var(--woman), var(--cjk)); color: #fff; border-color: var(--cjk); }
     .btn-ok.active { background: var(--ok); color: #fff; border-color: var(--ok); }
+    .btn-woman.active:hover, .btn-maybe.active:hover, .btn-girl.active:hover, .btn-cjk.active:hover, .btn-both.active:hover, .btn-ok.active:hover { filter: brightness(0.92); }
+    .card.is-moved { border-style: dashed; opacity: 0.9; }
+    .badge-moved { background: var(--accent-soft); color: var(--accent); border: 1px dashed var(--accent); }
 
     .container { max-width: 1680px; margin: 0 auto; padding: 14px 16px 60px; }
 
@@ -445,10 +449,10 @@
     .card-actions {
       margin-top: auto;
       display: grid;
-      grid-template-columns: repeat(4, 1fr);
+      grid-template-columns: repeat(3, 1fr);
       gap: 4px;
     }
-    .card-actions .btn-sm { justify-content: center; padding: 4px 3px; font-size: 11px; }
+    .card-actions .btn-sm { justify-content: center; padding: 4px 3px; font-size: 11px; white-space: nowrap; }
     .card-links {
       display: flex;
       justify-content: space-between;
@@ -739,16 +743,21 @@
         <button class="btn btn-sm" id="selectPageBtn">☑️ পেজ সিলেক্ট</button>
         <button class="btn btn-sm" id="clearSelBtn">⬜ আনসিলেক্ট</button>
         <strong id="selCountLbl">0 সিলেক্টেড</strong>
+        <label class="chk-wrap" style="padding:2px 6px;font-size:11.5px;" title="চালু রাখলে বাল্ক বাটনে ক্লিক করার পরেও চেকবক্স সিলেক্টেড থাকবে (একাধিক ট্যাগ একসাথে দিতে সুবিধা)">
+          <input type="checkbox" id="keepSelChk" /> সিলেকশন রাখুন
+        </label>
         <span style="color:var(--muted);">|</span>
         <button class="btn btn-sm" data-bulk="woman">👩 মহিলা</button>
+        <button class="btn btn-sm" data-bulk="cjk_on">🀄 লেখা আছে</button>
+        <button class="btn btn-sm" data-bulk="both" title="এক ক্লিকে মহিলা + লেখা দুটোই মার্ক করুন">⚠️ দুটোই (মহিলা+লেখা)</button>
         <button class="btn btn-sm" data-bulk="maybe">🤔 Maybe</button>
         <button class="btn btn-sm" data-bulk="child_girl">👧 শিশু মেয়ে</button>
         <button class="btn btn-sm" data-bulk="no_woman">মহিলা নয়</button>
-        <button class="btn btn-sm" data-bulk="cjk_on">🀄 চাইনিজ আছে</button>
-        <button class="btn btn-sm" data-bulk="cjk_off">চাইনিজ নেই</button>
+        <button class="btn btn-sm" data-bulk="cjk_off">লেখা নেই</button>
         <button class="btn btn-sm" data-bulk="clean_ok">✅ পরিষ্কার (OK)</button>
         <button class="btn btn-sm" data-bulk="mark_reviewed">✓ রিভিউড</button>
         <button class="btn btn-sm" data-bulk="reset_ai">↺ AI ডিফল্ট</button>
+        <button class="btn btn-sm hidden" id="flushPinnedBtn" style="color:var(--accent);border-color:var(--accent);" title="যেসব ছবি অন্য ট্যাবে চলে গেছে সেগুলো এই তালিকা থেকে সরান">🔄 লিস্ট রিফ্রেশ</button>
         <button class="btn btn-sm" id="clearAllEditsBtn" style="margin-left:auto;color:var(--cjk);">🗑️ সব এডিট মুছুন</button>
       </div>
 
@@ -803,11 +812,14 @@
 
         <div class="badges" id="lbBadges"></div>
 
+        <div style="font-size:11.5px;color:var(--muted);">💡 একাধিক ট্যাগ একসাথে সিলেক্ট করা যাবে (যেমন: 👩 মহিলা + 🀄 লেখা, অথবা 👧 শিশু + 🀄 লেখা)।</div>
+
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;" id="lbButtons">
           <button class="btn btn-woman" id="lbBtnWoman">👩 মহিলা (W)</button>
+          <button class="btn btn-cjk" id="lbBtnCjk">🀄 লেখা আছে (C)</button>
+          <button class="btn btn-both" id="lbBtnBoth" style="grid-column:span 2;">⚠️ দুটোই: মহিলা + লেখা (B)</button>
           <button class="btn btn-maybe" id="lbBtnMaybe">🤔 Maybe (M)</button>
           <button class="btn btn-girl" id="lbBtnGirl">👧 শিশু মেয়ে (G)</button>
-          <button class="btn btn-cjk" id="lbBtnCjk">🀄 লেখা আছে (C)</button>
           <button class="btn btn-ok" id="lbBtnOk" style="grid-column:span 2;">✅ পরিষ্কার / OK (O)</button>
           <button class="btn" id="lbBtnRevNext">✓ রিভিউড + পরের (R)</button>
           <button class="btn" id="lbBtnReset">↺ AI রিসেট</button>
@@ -824,7 +836,7 @@
 
         <div class="kbd-hints">
           <strong>কীবোর্ড শর্টকাট:</strong><br/>
-          <kbd>W</kbd> মহিলা &nbsp; <kbd>M</kbd> Maybe &nbsp; <kbd>G</kbd> শিশু মেয়ে &nbsp; <kbd>C</kbd> চাইনিজ/কোরিয়ান<br/>
+          <kbd>W</kbd> মহিলা &nbsp; <kbd>C</kbd> লেখা &nbsp; <kbd>B</kbd> দুটোই (মহিলা+লেখা) &nbsp; <kbd>M</kbd> Maybe &nbsp; <kbd>G</kbd> শিশু মেয়ে<br/>
           <kbd>O</kbd> পরিষ্কার (OK) &nbsp; <kbd>R</kbd> রিভিউড + পরের &nbsp; <kbd>←</kbd><kbd>→</kbd> নেভিগেট &nbsp; <kbd>Esc</kbd> বন্ধ
         </div>
       </div>
@@ -958,10 +970,13 @@
       fileSort: "woman",
       fileSortAsc: false,
       selected: new Set(),
+      pinnedIds: new Set(),
+      keepSel: false,
       syncAlias: true,
       showCleaned: false,
       filtered: [],
       lbIndex: -1,
+      lbRowId: -1,
       brokenUrls: new Set(),
       datasetName: "",
     };
@@ -1154,6 +1169,7 @@
       $("highThrVal").textContent = "0.30";
       $("maybeThrVal").textContent = "0.22";
       state.selected.clear();
+      state.pinnedIds.clear();
       state.brokenUrls.clear();
       state.storageKey = buildStorageKey(rows);
       loadOverrides();
@@ -1283,7 +1299,7 @@
         const isM = w === "maybe";
         const isG = w === "child_girl";
         const isC = ch === "true";
-        const isK = r.has_korean === "true";
+        const isK = r.has_korean === "true" && isC;
         const err = isErrorRow(r);
 
         if (isW) c.woman++;
@@ -1314,7 +1330,7 @@
         case "maybe": return w === "maybe";
         case "child_girl": return w === "child_girl";
         case "chinese": return ch === "true";
-        case "korean": return r.has_korean === "true";
+        case "korean": return r.has_korean === "true" && ch === "true";
         case "both": return (w === "true" || w === "maybe") && ch === "true";
         case "flagged": return w === "true" || w === "maybe" || ch === "true";
         case "prev_verified": return r.detected_by === "prev_verified";
@@ -1334,11 +1350,14 @@
       const scr = state.script;
 
       const list = [];
+      let movedCount = 0;
       for (const r of state.rows) {
-        if (!matchesTab(r, state.activeTab)) continue;
+        const inTab = matchesTab(r, state.activeTab);
+        const pinned = state.pinnedIds.has(r.row_id);
+        if (!inTab && !pinned) continue;
         if (minC > 0 && r._chCnt < minC) continue;
         if (scr !== "all") {
-          if (scr === "korean" && r.has_korean !== "true") continue;
+          if (scr === "korean" && !(r.has_korean === "true" && effChinese(r) === "true")) continue;
           if (scr === "chinese" && r.cjk_scripts !== "chinese") continue;
           if (scr === "chinese+korean" && r.cjk_scripts !== "chinese+korean") continue;
         }
@@ -1349,7 +1368,18 @@
           }
           if (!ok) continue;
         }
+        if (!inTab && pinned) movedCount++;
         list.push(r);
+      }
+
+      const flushBtn = $("flushPinnedBtn");
+      if (flushBtn) {
+        if (movedCount > 0) {
+          flushBtn.textContent = `🔄 লিস্ট রিফ্রেশ (${movedCount})`;
+          flushBtn.classList.remove("hidden");
+        } else {
+          flushBtn.classList.add("hidden");
+        }
       }
 
       switch (state.sort) {
@@ -1462,7 +1492,7 @@
 
     function renderGallery() {
       const total = state.filtered.length;
-      $("exCur").textContent = total;
+      $("exCur").textContent = state.filtered.filter(r => matchesTab(r, state.activeTab)).length;
       const totalPages = Math.max(1, Math.ceil(total / state.perPage));
       if (state.page > totalPages) state.page = totalPages;
       if (state.page < 1) state.page = 1;
@@ -1484,6 +1514,8 @@
         const ch = effChinese(r);
         const rev = isReviewed(r);
         const sel = state.selected.has(r.row_id);
+        const isBoth = w === "true" && ch === "true";
+        const isMoved = state.pinnedIds.has(r.row_id) && !matchesTab(r, state.activeTab);
         const cls = [
           "card",
           w === "true" ? "is-woman" : "",
@@ -1492,6 +1524,7 @@
           ch === "true" ? "is-cjk" : "",
           rev ? "is-reviewed" : "",
           sel ? "is-selected" : "",
+          isMoved ? "is-moved" : "",
         ].filter(Boolean).join(" ");
 
         const displayUrl = (state.showCleaned && r.cleaned_jsdelivr_url) ? r.cleaned_jsdelivr_url : r.img_link;
@@ -1506,14 +1539,16 @@
               ${dims ? `<span class="dim-tag">${escHtml(dims)}</span>` : ""}
             </div>
             <div class="card-body">
-              <div class="badges">${cardBadgesHtml(r, w, ch)}</div>
+              <div class="badges">${cardBadgesHtml(r, w, ch)}${isMoved ? `<span class="badge badge-moved" title="অন্য ট্যাবে যুক্ত হয়েছে — রিফ্রেশ বা ট্যাব বদলালে সরবে">📌 আপডেটেড</span>` : ""}</div>
               <div class="fname" title="${escHtml(r.file_name)}">${escHtml(r.file_name || "(no file name)")}</div>
               ${r.chinese_text ? `<div class="ocr-snippet" title="${escHtml(r.chinese_text)}">${escHtml(r.chinese_text)}</div>` : ""}
               ${r.error ? `<div class="err-snippet" title="${escHtml(r.error)}">⚠️ ${escHtml(r.error)}</div>` : ""}
               <div class="card-actions">
-                <button class="btn btn-sm btn-woman ${w === "true" ? "active" : ""}" data-act="woman" data-id="${r.row_id}" title="মহিলা টগল">👩 মহিলা</button>
+                <button class="btn btn-sm btn-woman ${w === "true" ? "active" : ""}" data-act="woman" data-id="${r.row_id}" title="মহিলা টগল (লেখার সাথে একসাথে দেওয়া যাবে)">👩 মহিলা</button>
+                <button class="btn btn-sm btn-cjk ${ch === "true" ? "active" : ""}" data-act="cjk" data-id="${r.row_id}" title="চাইনিজ/কোরিয়ান লেখা টগল (মহিলার সাথে একসাথে দেওয়া যাবে)">🀄 লেখা</button>
+                <button class="btn btn-sm btn-both ${isBoth ? "active" : ""}" data-act="both" data-id="${r.row_id}" title="এক ক্লিকে মহিলা + লেখা দুটোই টগল করুন">⚠️ দুটোই</button>
                 <button class="btn btn-sm btn-girl ${w === "child_girl" ? "active" : ""}" data-act="girl" data-id="${r.row_id}" title="শিশু মেয়ে টগল">👧 শিশু</button>
-                <button class="btn btn-sm btn-cjk ${ch === "true" ? "active" : ""}" data-act="cjk" data-id="${r.row_id}" title="চাইনিজ/কোরিয়ান লেখা টগল">🀄 লেখা</button>
+                <button class="btn btn-sm btn-maybe ${w === "maybe" ? "active" : ""}" data-act="maybe" data-id="${r.row_id}" title="সন্দেহজনক (Maybe) টগল">🤔 Maybe</button>
                 <button class="btn btn-sm btn-ok ${w === "false" && ch === "false" && rev ? "active" : ""}" data-act="ok" data-id="${r.row_id}" title="পরিষ্কার / OK মার্ক">✓ OK</button>
               </div>
               <div class="card-links">
@@ -1564,7 +1599,7 @@
         else if (w === "maybe") e.maybe++;
         else if (w === "child_girl") e.girl++;
         if (ch === "true") e.cjk++;
-        if (r.has_korean === "true") e.ko++;
+        if (r.has_korean === "true" && ch === "true") e.ko++;
         if ((w === "true" || w === "maybe") && ch === "true") e.both++;
         if (w === "true" || w === "maybe" || ch === "true") e.flagged++;
         if (r.status === "skipped_icon" || r.status === "skipped_tiny") e.skipped++;
@@ -1620,6 +1655,10 @@
         renderFileTable();
       }
       if (state.lbIndex >= 0 && $("lightbox").classList.contains("open")) {
+        if (state.lbRowId >= 0) {
+          const idx = state.filtered.findIndex(x => x.row_id === state.lbRowId);
+          if (idx >= 0) state.lbIndex = idx;
+        }
         renderLightbox();
       }
     }
@@ -1628,6 +1667,7 @@
     function openLightbox(filteredIdx) {
       if (filteredIdx < 0 || filteredIdx >= state.filtered.length) return;
       state.lbIndex = filteredIdx;
+      state.lbRowId = state.filtered[filteredIdx].row_id;
       $("lightbox").classList.add("open");
       renderLightbox();
     }
@@ -1635,6 +1675,7 @@
     function closeLightbox() {
       $("lightbox").classList.remove("open");
       state.lbIndex = -1;
+      state.lbRowId = -1;
     }
 
     function renderLightbox() {
@@ -1643,17 +1684,21 @@
         return;
       }
       const r = state.filtered[state.lbIndex];
+      state.lbRowId = r.row_id;
       const w = effWoman(r);
       const ch = effChinese(r);
       const url = (state.showCleaned && r.cleaned_jsdelivr_url) ? r.cleaned_jsdelivr_url : r.img_link;
       $("lbImg").src = url;
       $("lbTitle").textContent = `Row #${r.row_id} (${state.lbIndex + 1} / ${state.filtered.length})`;
-      $("lbBadges").innerHTML = cardBadgesHtml(r, w, ch);
+      const movedTag = state.pinnedIds.has(r.row_id) && !matchesTab(r, state.activeTab)
+        ? `<span class="badge badge-moved">📌 আপডেটেড</span>` : "";
+      $("lbBadges").innerHTML = cardBadgesHtml(r, w, ch) + movedTag;
 
       $("lbBtnWoman").classList.toggle("active", w === "true");
       $("lbBtnMaybe").classList.toggle("active", w === "maybe");
       $("lbBtnGirl").classList.toggle("active", w === "child_girl");
       $("lbBtnCjk").classList.toggle("active", ch === "true");
+      $("lbBtnBoth").classList.toggle("active", w === "true" && ch === "true");
       $("lbBtnOk").classList.toggle("active", w === "false" && ch === "false" && isReviewed(r));
 
       $("lbMeta").innerHTML = `
@@ -1683,6 +1728,16 @@
     function toggleRowAction(rowId, act) {
       const r = state.rows[rowId - 1];
       if (!r) return;
+      // Keep edited card visible inside current tab so user can apply multiple tags (e.g. woman + text)
+      const visibleIds = new Set(state.filtered.map(x => x.row_id));
+      state.pinnedIds.add(rowId);
+      if (state.syncAlias) {
+        for (const x of state.rows) {
+          if (x.canonical_url === r.canonical_url && visibleIds.has(x.row_id)) {
+            state.pinnedIds.add(x.row_id);
+          }
+        }
+      }
       const curW = effWoman(r);
       const curC = effChinese(r);
       applyOverride([rowId], cur => {
@@ -1702,6 +1757,12 @@
           cur.has_chinese = curC === "true" ? "false" : "true";
           cur.reviewed = true;
           cur.edited = true;
+        } else if (act === "both") {
+          const turnOff = curW === "true" && curC === "true";
+          cur.has_woman = turnOff ? "false" : "true";
+          cur.has_chinese = turnOff ? "false" : "true";
+          cur.reviewed = true;
+          cur.edited = true;
         } else if (act === "ok") {
           cur.has_woman = "false";
           cur.has_chinese = "false";
@@ -1714,6 +1775,9 @@
         }
         return cur;
       });
+      if (act === "both") {
+        showToast(curW === "true" && curC === "true" ? "মহিলা + লেখা দুটোই সরানো হয়েছে" : "⚠️ মহিলা + লেখা দুটোই সিলেক্ট হয়েছে");
+      }
       renderAll();
     }
 
@@ -1814,7 +1878,7 @@
         errors: "errors.csv",
       };
       const rows = kind === "current"
-        ? state.filtered
+        ? state.filtered.filter(r => matchesTab(r, state.activeTab))
         : state.rows.filter(r => matchesTab(r, kind));
       downloadText(nameMap[kind] || "export.csv", toCSV(EXPORT_HEADERS, rows.map(serializeRow)));
       showToast(`${nameMap[kind]} (${rows.length.toLocaleString()} রো) ডাউনলোড হয়েছে`);
@@ -1849,6 +1913,7 @@
             state.thrCustomized = typeof p.thrCustomized === "boolean"
               ? p.thrCustomized
               : (typeof p.highThr === "number" || typeof p.maybeThr === "number");
+            state.pinnedIds.clear();
             saveOverrides();
             renderAll();
             showToast(`Progress রিস্টোর হয়েছে (${Object.keys(state.overrides).length} রো)`);
@@ -1883,6 +1948,7 @@
       const card = e.target.closest("[data-jump]");
       if (!card) return;
       state.activeTab = card.dataset.jump;
+      state.pinnedIds.clear();
       state.viewMode = "gallery";
       state.page = 1;
       renderAll();
@@ -1891,6 +1957,7 @@
       const btn = e.target.closest("[data-tab]");
       if (!btn) return;
       state.activeTab = btn.dataset.tab;
+      state.pinnedIds.clear();
       state.viewMode = "gallery";
       state.page = 1;
       renderAll();
@@ -1902,13 +1969,14 @@
       clearTimeout(searchTimer);
       searchTimer = setTimeout(() => {
         state.search = e.target.value;
+        state.pinnedIds.clear();
         state.page = 1;
         renderAll();
       }, 150);
     });
-    $("sortSelect").addEventListener("change", e => { state.sort = e.target.value; state.page = 1; renderAll(); });
-    $("scriptSelect").addEventListener("change", e => { state.script = e.target.value; state.page = 1; renderAll(); });
-    $("minCharsSelect").addEventListener("change", e => { state.minChars = Number(e.target.value) || 0; state.page = 1; renderAll(); });
+    $("sortSelect").addEventListener("change", e => { state.sort = e.target.value; state.pinnedIds.clear(); state.page = 1; renderAll(); });
+    $("scriptSelect").addEventListener("change", e => { state.script = e.target.value; state.pinnedIds.clear(); state.page = 1; renderAll(); });
+    $("minCharsSelect").addEventListener("change", e => { state.minChars = Number(e.target.value) || 0; state.pinnedIds.clear(); state.page = 1; renderAll(); });
     $("perPageSelect").addEventListener("change", e => { state.perPage = Number(e.target.value) || 80; state.page = 1; renderAll(); });
     $("zoomSelect").addEventListener("change", e => {
       const root = document.documentElement.style;
@@ -1918,6 +1986,7 @@
     });
     $("highThrSlider").addEventListener("input", e => {
       state.thrCustomized = true;
+      state.pinnedIds.clear();
       state.highThr = parseFloat(e.target.value);
       if (state.maybeThr > state.highThr) {
         state.maybeThr = state.highThr;
@@ -1929,6 +1998,7 @@
     });
     $("maybeThrSlider").addEventListener("input", e => {
       state.thrCustomized = true;
+      state.pinnedIds.clear();
       state.maybeThr = parseFloat(e.target.value);
       if (state.maybeThr > state.highThr) {
         state.highThr = state.maybeThr;
@@ -1939,12 +2009,19 @@
       renderAll();
     });
     $("syncAliasChk").addEventListener("change", e => { state.syncAlias = e.target.checked; });
+    $("keepSelChk").addEventListener("change", e => { state.keepSel = e.target.checked; });
+    $("flushPinnedBtn").addEventListener("click", () => {
+      state.pinnedIds.clear();
+      renderAll();
+      showToast("লিস্ট রিফ্রেশ হয়েছে");
+    });
     $("showCleanedChk").addEventListener("change", e => { state.showCleaned = e.target.checked; renderGallery(); });
     $("clearFilterBtn").addEventListener("click", () => {
       state.search = "";
       state.script = "all";
       state.minChars = 0;
       state.thrCustomized = false;
+      state.pinnedIds.clear();
       state.highThr = 0.30;
       state.maybeThr = 0.22;
       state.page = 1;
@@ -2003,6 +2080,7 @@
       if (ffBtn) {
         state.search = ffBtn.dataset.filterFile;
         state.activeTab = "all";
+        state.pinnedIds.clear();
         state.viewMode = "gallery";
         state.page = 1;
         $("searchInput").value = state.search;
@@ -2029,6 +2107,7 @@
       if (btn) {
         state.search = btn.dataset.filterFile;
         state.activeTab = "all";
+        state.pinnedIds.clear();
         state.viewMode = "gallery";
         state.page = 1;
         $("searchInput").value = state.search;
@@ -2053,8 +2132,11 @@
       if (!state.selected.size) { showToast("আগে অন্তত ১টি ছবি সিলেক্ট করুন"); return; }
       const ids = Array.from(state.selected);
       const kind = b.dataset.bulk;
+      const visibleIds = new Set(state.filtered.map(x => x.row_id));
+      ids.forEach(id => { if (visibleIds.has(id)) state.pinnedIds.add(id); });
       applyOverride(ids, cur => {
         if (kind === "woman") { cur.has_woman = "true"; cur.reviewed = true; cur.edited = true; }
+        else if (kind === "both") { cur.has_woman = "true"; cur.has_chinese = "true"; cur.reviewed = true; cur.edited = true; }
         else if (kind === "maybe") { cur.has_woman = "maybe"; cur.reviewed = true; cur.edited = true; }
         else if (kind === "child_girl") { cur.has_woman = "child_girl"; cur.reviewed = true; cur.edited = true; }
         else if (kind === "no_woman") { cur.has_woman = "false"; cur.reviewed = true; cur.edited = true; }
@@ -2065,7 +2147,7 @@
         else if (kind === "reset_ai") { return null; }
         return cur;
       });
-      state.selected.clear();
+      if (!state.keepSel) state.selected.clear();
       renderAll();
       showToast(`${ids.length}টি লিংক আপডেট হয়েছে`);
     });
@@ -2073,6 +2155,7 @@
       if (!Object.keys(state.overrides).length) { showToast("কোনো সেভ করা এডিট নেই"); return; }
       if (!confirm("সব ম্যানুয়াল কারেকশন মুছে AI ডিফল্টে ফিরবেন?")) return;
       state.overrides = {};
+      state.pinnedIds.clear();
       saveOverrides();
       renderAll();
       showToast("সব এডিট মুছে ফেলা হয়েছে");
@@ -2120,6 +2203,7 @@
     $("lbBtnMaybe").addEventListener("click", () => { const r = lbCurrentRow(); if (r) toggleRowAction(r.row_id, "maybe"); });
     $("lbBtnGirl").addEventListener("click", () => { const r = lbCurrentRow(); if (r) toggleRowAction(r.row_id, "girl"); });
     $("lbBtnCjk").addEventListener("click", () => { const r = lbCurrentRow(); if (r) toggleRowAction(r.row_id, "cjk"); });
+    $("lbBtnBoth").addEventListener("click", () => { const r = lbCurrentRow(); if (r) toggleRowAction(r.row_id, "both"); });
     $("lbBtnOk").addEventListener("click", () => { const r = lbCurrentRow(); if (r) toggleRowAction(r.row_id, "ok"); });
     $("lbBtnReset").addEventListener("click", () => { const r = lbCurrentRow(); if (r) toggleRowAction(r.row_id, "reset"); });
     $("lbBtnRevNext").addEventListener("click", () => {
@@ -2142,6 +2226,7 @@
       closeLightbox();
       state.search = r.file_name;
       state.activeTab = "all";
+      state.pinnedIds.clear();
       state.viewMode = "gallery";
       state.page = 1;
       $("searchInput").value = state.search;
@@ -2159,6 +2244,7 @@
       else if (k === "m") $("lbBtnMaybe").click();
       else if (k === "g") $("lbBtnGirl").click();
       else if (k === "c") $("lbBtnCjk").click();
+      else if (k === "b") $("lbBtnBoth").click();
       else if (k === "o") $("lbBtnOk").click();
       else if (k === "r") $("lbBtnRevNext").click();
     });
