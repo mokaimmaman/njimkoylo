@@ -1,0 +1,17 @@
+# Separate dependencies for scan_images.py (keeps existing requirements.txt untouched)
+# Install CPU-only PyTorch before these on GitHub Actions:
+#   pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+rapidocr-onnxruntime==1.4.4
+onnxruntime>=1.19.0
+opencv-python-headless>=4.9.0,<5.0
+pillow>=10.0.0
+numpy>=1.24.0,<2.3
+requests>=2.31.0
+tqdm>=4.66.0
+open-clip-torch>=2.29.0
+timm>=1.0.30
+transformers>=4.44.0
+safetensors>=0.4.3
+huggingface-hub>=0.24.0
+sentencepiece>=0.2.0
+protobuf>=4.25.0

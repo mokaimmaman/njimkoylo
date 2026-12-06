@@ -1,0 +1,2151 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="referrer" content="no-referrer" />
+  <title>ইমেজ রিভিউ টুল — মহিলা ও চাইনিজ/কোরিয়ান লেখা</title>
+  <style>
+    :root {
+      --bg: #f4f6fa;
+      --surface: #ffffff;
+      --surface-2: #f8fafc;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --accent: #2563eb;
+      --accent-soft: #eff6ff;
+      --woman: #db2777;
+      --woman-soft: #fdf2f8;
+      --maybe: #d97706;
+      --maybe-soft: #fffbeb;
+      --girl: #7c3aed;
+      --girl-soft: #f5f3ff;
+      --cjk: #dc2626;
+      --cjk-soft: #fef2f2;
+      --ko: #0284c7;
+      --ko-soft: #f0f9ff;
+      --ok: #16a34a;
+      --ok-soft: #f0fdf4;
+      --shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+      --radius: 10px;
+      --card-min: 235px;
+      --thumb-h: 210px;
+    }
+    [data-theme="dark"] {
+      --bg: #0b1120;
+      --surface: #111827;
+      --surface-2: #1e293b;
+      --border: #273449;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #3b82f6;
+      --accent-soft: #172554;
+      --woman: #f472b6;
+      --woman-soft: #3b0d26;
+      --maybe: #fbbf24;
+      --maybe-soft: #3b2606;
+      --girl: #a78bfa;
+      --girl-soft: #241442;
+      --cjk: #f87171;
+      --cjk-soft: #3b0e0e;
+      --ko: #38bdf8;
+      --ko-soft: #082f49;
+      --ok: #4ade80;
+      --ok-soft: #052e16;
+      --shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans Bengali", Roboto, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+      font-size: 13.5px;
+    }
+    button, select, input {
+      font: inherit;
+      color: inherit;
+    }
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      box-shadow: var(--shadow);
+    }
+    .brand {
+      font-weight: 700;
+      font-size: 15px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-right: auto;
+    }
+    .brand small {
+      font-weight: 500;
+      color: var(--muted);
+      font-size: 11.5px;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 6px 11px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      cursor: pointer;
+      font-size: 12.5px;
+      font-weight: 500;
+      transition: background 0.12s, border-color 0.12s, transform 0.05s;
+      white-space: nowrap;
+    }
+    .btn:hover { background: var(--surface-2); border-color: #94a3b8; }
+    .btn:active { transform: translateY(1px); }
+    .btn-primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .btn-primary:hover { filter: brightness(1.06); background: var(--accent); }
+    .btn-sm { padding: 4px 8px; font-size: 11.5px; border-radius: 6px; }
+    .btn-woman.active { background: var(--woman); color: #fff; border-color: var(--woman); }
+    .btn-maybe.active { background: var(--maybe); color: #fff; border-color: var(--maybe); }
+    .btn-girl.active { background: var(--girl); color: #fff; border-color: var(--girl); }
+    .btn-cjk.active { background: var(--cjk); color: #fff; border-color: var(--cjk); }
+    .btn-ok.active { background: var(--ok); color: #fff; border-color: var(--ok); }
+
+    .container { max-width: 1680px; margin: 0 auto; padding: 14px 16px 60px; }
+
+    /* Dropzone */
+    .dropzone {
+      border: 2px dashed var(--border);
+      background: var(--surface);
+      border-radius: 14px;
+      padding: 42px 24px;
+      text-align: center;
+      margin: 26px auto;
+      max-width: 760px;
+      transition: border-color 0.15s, background 0.15s;
+      box-shadow: var(--shadow);
+    }
+    .dropzone.dragover {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+    .dropzone h2 { margin: 0 0 8px; font-size: 19px; }
+    .dropzone p { margin: 6px 0; color: var(--muted); }
+    .drop-actions { margin-top: 18px; display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+    .hint-box {
+      margin-top: 18px;
+      padding: 12px 14px;
+      border-radius: 9px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      text-align: left;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .hint-box ul { margin: 6px 0 0 18px; padding: 0; }
+    .hint-box li { margin: 3px 0; }
+
+    /* Stats strip */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .stat-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 9px 11px;
+      cursor: pointer;
+      transition: border-color 0.12s, transform 0.08s;
+    }
+    .stat-card:hover { border-color: var(--accent); transform: translateY(-1px); }
+    .stat-card .lbl { font-size: 11px; color: var(--muted); }
+    .stat-card .val { font-size: 19px; font-weight: 700; margin-top: 1px; }
+    .c-woman { color: var(--woman); }
+    .c-maybe { color: var(--maybe); }
+    .c-girl { color: var(--girl); }
+    .c-cjk { color: var(--cjk); }
+    .c-ko { color: var(--ko); }
+    .c-ok { color: var(--ok); }
+
+    /* Tabs */
+    .tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+    .tab {
+      padding: 6px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .tab:hover { background: var(--surface-2); }
+    .tab.active {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+    }
+    .tab .cnt {
+      background: rgba(100, 116, 139, 0.14);
+      padding: 1px 6px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+    .tab.active .cnt { background: rgba(255, 255, 255, 0.25); color: #fff; }
+
+    /* Filters bar */
+    .toolbar {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 10px 12px;
+      margin-bottom: 10px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 9px;
+    }
+    .toolbar input[type="text"], .toolbar select {
+      padding: 6px 9px;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      background: var(--surface-2);
+      font-size: 12.5px;
+    }
+    .toolbar .search { flex: 1 1 240px; min-width: 180px; }
+    .slider-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11.5px;
+      color: var(--muted);
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 4px 8px;
+    }
+    .slider-wrap input[type="range"] { width: 78px; accent-color: var(--woman); }
+    .toggle-inline {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 12px;
+      color: var(--muted);
+      cursor: pointer;
+      user-select: none;
+    }
+
+    /* Bulk bar */
+    .bulkbar {
+      background: var(--accent-soft);
+      border: 1px solid var(--accent);
+      border-radius: 9px;
+      padding: 7px 11px;
+      margin-bottom: 10px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+    }
+
+    /* Pagination */
+    .pager {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin: 10px 0;
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+    .pager-btns { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .pager input[type="number"] {
+      width: 64px;
+      padding: 4px 6px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      text-align: center;
+    }
+
+    /* Gallery grid */
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(var(--card-min), 1fr));
+      gap: 11px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      box-shadow: var(--shadow);
+      transition: border-color 0.12s;
+      position: relative;
+    }
+    .card.is-woman { border-color: var(--woman); }
+    .card.is-maybe { border-color: var(--maybe); }
+    .card.is-girl { border-color: var(--girl); }
+    .card.is-cjk:not(.is-woman):not(.is-maybe) { border-color: var(--cjk); }
+    .card.is-reviewed::after {
+      content: "✓";
+      position: absolute;
+      top: 7px;
+      right: 7px;
+      width: 21px;
+      height: 21px;
+      border-radius: 50%;
+      background: var(--ok);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.3);
+    }
+    .card.is-selected { box-shadow: 0 0 0 2.5px var(--accent); }
+    .thumb-wrap {
+      position: relative;
+      height: var(--thumb-h);
+      background: repeating-conic-gradient(var(--surface-2) 0% 25%, var(--bg) 0% 50%) 50% / 16px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      cursor: zoom-in;
+    }
+    .thumb-wrap img {
+      max-width: 100%;
+      max-height: 100%;
+      width: auto;
+      height: auto;
+      object-fit: contain;
+      display: block;
+    }
+    .thumb-err {
+      font-size: 11.5px;
+      color: var(--muted);
+      padding: 12px;
+      text-align: center;
+    }
+    .sel-chk {
+      position: absolute;
+      top: 7px;
+      left: 7px;
+      width: 17px;
+      height: 17px;
+      cursor: pointer;
+      z-index: 2;
+      accent-color: var(--accent);
+    }
+    .row-tag {
+      position: absolute;
+      bottom: 5px;
+      left: 6px;
+      background: rgba(15, 23, 42, 0.72);
+      color: #fff;
+      font-size: 10.5px;
+      padding: 1px 6px;
+      border-radius: 4px;
+      pointer-events: none;
+    }
+    .dim-tag {
+      position: absolute;
+      bottom: 5px;
+      right: 6px;
+      background: rgba(15, 23, 42, 0.72);
+      color: #fff;
+      font-size: 10px;
+      padding: 1px 5px;
+      border-radius: 4px;
+      pointer-events: none;
+    }
+    .card-body {
+      padding: 8px 9px 9px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      flex: 1;
+    }
+    .badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+    .badge {
+      font-size: 10.5px;
+      font-weight: 600;
+      padding: 1.5px 6px;
+      border-radius: 4px;
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+    }
+    .b-woman { background: var(--woman-soft); color: var(--woman); }
+    .b-maybe { background: var(--maybe-soft); color: var(--maybe); }
+    .b-girl { background: var(--girl-soft); color: var(--girl); }
+    .b-cjk { background: var(--cjk-soft); color: var(--cjk); }
+    .b-ko { background: var(--ko-soft); color: var(--ko); }
+    .b-ok { background: var(--ok-soft); color: var(--ok); }
+    .b-meta { background: var(--surface-2); color: var(--muted); border: 1px solid var(--border); font-weight: 500; }
+
+    .fname {
+      font-size: 11.5px;
+      font-weight: 500;
+      color: var(--text);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      word-break: break-word;
+    }
+    .ocr-snippet {
+      font-size: 11px;
+      color: var(--cjk);
+      background: var(--cjk-soft);
+      padding: 3px 6px;
+      border-radius: 5px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .err-snippet {
+      font-size: 11px;
+      color: var(--maybe);
+      background: var(--maybe-soft);
+      padding: 3px 6px;
+      border-radius: 5px;
+    }
+    .card-actions {
+      margin-top: auto;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 4px;
+    }
+    .card-actions .btn-sm { justify-content: center; padding: 4px 3px; font-size: 11px; }
+    .card-links {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+      color: var(--muted);
+      gap: 6px;
+    }
+    .card-links a, .card-links button.link-btn {
+      color: var(--accent);
+      text-decoration: none;
+      background: none;
+      border: none;
+      padding: 0;
+      cursor: pointer;
+      font-size: 11px;
+    }
+    .card-links a:hover, .card-links button.link-btn:hover { text-decoration: underline; }
+
+    /* HTML file summary table */
+    .table-wrap {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow-x: auto;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    th, td { padding: 8px 10px; border-bottom: 1px solid var(--border); text-align: left; }
+    th { background: var(--surface-2); font-weight: 600; cursor: pointer; white-space: nowrap; }
+    th.num, td.num { text-align: right; font-variant-numeric: tabular-nums; }
+    tr:hover td { background: var(--surface-2); }
+
+    /* Export dropdown */
+    .dropdown { position: relative; display: inline-block; }
+    .dropdown-menu {
+      position: absolute;
+      right: 0;
+      top: calc(100% + 5px);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      box-shadow: 0 10px 30px rgba(15, 23, 42, 0.18);
+      min-width: 270px;
+      z-index: 60;
+      padding: 5px;
+      display: none;
+    }
+    .dropdown-menu.open { display: block; }
+    .dropdown-item {
+      width: 100%;
+      text-align: left;
+      border: none;
+      background: none;
+      padding: 7px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12.5px;
+    }
+    .dropdown-item:hover { background: var(--surface-2); }
+    .dropdown-sep { height: 1px; background: var(--border); margin: 4px 0; }
+
+    /* Lightbox modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.84);
+      z-index: 100;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      width: min(1240px, 98vw);
+      height: min(90vh, 880px);
+      display: grid;
+      grid-template-columns: 1fr 340px;
+      overflow: hidden;
+    }
+    @media (max-width: 860px) {
+      .modal { grid-template-columns: 1fr; grid-template-rows: 1fr auto; height: 95vh; }
+    }
+    .modal-img-pane {
+      background: #0b1120;
+      overflow: auto;
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      padding: 12px;
+      position: relative;
+    }
+    .modal-img-pane img {
+      max-width: 100%;
+      height: auto;
+      display: block;
+      margin: auto;
+    }
+    .modal-side {
+      padding: 14px;
+      overflow-y: auto;
+      border-left: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .meta-kv { font-size: 12px; display: grid; grid-template-columns: 108px 1fr; gap: 4px 8px; }
+    .meta-kv .k { color: var(--muted); }
+    .meta-kv .v { word-break: break-all; }
+    .kbd-hints {
+      font-size: 11px;
+      color: var(--muted);
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 8px;
+      margin-top: auto;
+    }
+    kbd {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 0 5px;
+      font-family: monospace;
+      font-size: 11px;
+    }
+    .toast {
+      position: fixed;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #0f172a;
+      color: #fff;
+      padding: 8px 16px;
+      border-radius: 8px;
+      font-size: 12.5px;
+      z-index: 150;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s;
+    }
+    .toast.show { opacity: 1; }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span>🖼️ ইমেজ রিভিউ টুল</span>
+      <small id="datasetLabel">কোনো CSV লোড করা হয়নি</small>
+    </div>
+
+    <label class="btn" title="image_scan_report.csv অথবা unique_image_links.csv লোড করুন">
+      📂 CSV লোড
+      <input type="file" id="csvFileInput" accept=".csv,.txt" hidden />
+    </label>
+
+    <label class="btn hidden" id="mergeExtraBtn" title="ঐচ্ছিক: cleaning_report.csv বা known_women_links.csv যোগ করে মিলিয়ে নিন">
+      ➕ রিপোর্ট মার্জ
+      <input type="file" id="extraCsvInput" accept=".csv,.txt" hidden multiple />
+    </label>
+
+    <div class="dropdown hidden" id="exportDropdown">
+      <button class="btn btn-primary" id="exportBtn">⬇️ CSV এক্সপোর্ট ▾</button>
+      <div class="dropdown-menu" id="exportMenu">
+        <button class="dropdown-item" data-export="all"><span>সব রো (সংশোধনসহ)</span><small id="exAll">0</small></button>
+        <button class="dropdown-item" data-export="current"><span>বর্তমান ফিল্টারের রো</span><small id="exCur">0</small></button>
+        <div class="dropdown-sep"></div>
+        <button class="dropdown-item" data-export="woman"><span>👩 শুধু মহিলা (নিশ্চিত)</span><small id="exWoman">0</small></button>
+        <button class="dropdown-item" data-export="maybe"><span>🤔 মহিলা (সন্দেহজনক)</span><small id="exMaybe">0</small></button>
+        <button class="dropdown-item" data-export="child_girl"><span>👧 শিশু মেয়ে (আলাদা)</span><small id="exGirl">0</small></button>
+        <button class="dropdown-item" data-export="chinese"><span>🀄 চাইনিজ / কোরিয়ান লেখা</span><small id="exCjk">0</small></button>
+        <button class="dropdown-item" data-export="korean"><span>🇰🇷 শুধু কোরিয়ান (Hangul)</span><small id="exKo">0</small></button>
+        <button class="dropdown-item" data-export="both"><span>⚠️ দুটোই (মহিলা + লেখা)</span><small id="exBoth">0</small></button>
+        <button class="dropdown-item" data-export="flagged"><span>🚩 যেকোনো ফ্ল্যাগড</span><small id="exFlag">0</small></button>
+        <button class="dropdown-item" data-export="clean"><span>✅ সম্পূর্ণ পরিষ্কার</span><small id="exClean">0</small></button>
+        <button class="dropdown-item" data-export="errors"><span>❌ এরর লিংক</span><small id="exErr">0</small></button>
+        <div class="dropdown-sep"></div>
+        <button class="dropdown-item" data-export="by_file"><span>📄 HTML ফাইল সামারি CSV</span><small id="exFiles">0</small></button>
+        <div class="dropdown-sep"></div>
+        <button class="dropdown-item" data-export="backup_json"><span>💾 Progress ব্যাকআপ (JSON)</span><small>Save</small></button>
+        <label class="dropdown-item" style="cursor:pointer;">
+          <span>📥 Progress রিস্টোর (JSON)</span><small>Load</small>
+          <input type="file" id="jsonImportInput" accept=".json" hidden />
+        </label>
+      </div>
+    </div>
+
+    <button class="btn hidden" id="viewModeBtn" title="গ্যালারি ও HTML ফাইল সামারি ভিউ পরিবর্তন">📄 ফাইল ভিউ</button>
+    <button class="btn" id="themeBtn" title="লাইট/ডার্ক থিম">🌙</button>
+  </header>
+
+  <main class="container">
+    <!-- Empty / Dropzone State -->
+    <section class="dropzone" id="dropzone">
+      <h2>ইমেজ স্ক্যান CSV এখানে ড্র্যাগ-অ্যান্ড-ড্রপ করুন</h2>
+      <p>GitHub Actions থেকে ডাউনলোড করা <code>image_scan_report.csv</code> লোড করলেই সব ট্যাব, স্কোর ও ছবি দেখা যাবে।</p>
+      <div class="drop-actions">
+        <label class="btn btn-primary" style="padding:10px 18px;font-size:14px;">
+          📂 <code>image_scan_report.csv</code> বেছে নিন
+          <input type="file" id="csvFileInput2" accept=".csv,.txt" hidden />
+        </label>
+      </div>
+      <div class="hint-box">
+        <strong>টিপস:</strong>
+        <ul>
+          <li><strong>অফলাইন HTML:</strong> এই ফাইলটি কোনো সার্ভার ছাড়াই চলে; তবে <code>alicdn.com</code>-এর ছবিগুলো গ্রিডে লোড হতে ব্রাউজারে ইন্টারনেট সংযোগ থাকতে হবে (<code>no-referrer</code> চালু আছে যাতে হটলিংক ব্লক না হয়)।</li>
+          <li><strong>কোরিয়ান লেখাও <code>has_chinese</code>:</strong> চাইনিজ (Hanzi) ও কোরিয়ান (Hangul) দুটিই <strong>চাইনিজ/কোরিয়ান</strong> ট্যাবে ধরা থাকবে।</li>
+          <li><strong>শিশু মেয়ে আলাদা:</strong> প্রাপ্তবয়স্ক মহিলা ও শিশু মেয়ে (<code>child_girl</code>) আলাদা ট্যাবে ও আলাদা CSV-তে থাকবে।</li>
+          <li><strong>অটো-সেভ:</strong> আপনার প্রতিটি ম্যানুয়াল কারেকশন ব্রাউজারের <code>localStorage</code>-এ অটোমেটিক সেভ হবে।</li>
+          <li><strong>আগেই ব্যবহার:</strong> GitHub Actions চালানোর আগেও <code>unique_image_links.csv</code> লোড করে (এবং চাইলে <em>➕ রিপোর্ট মার্জ</em> দিয়ে <code>cleaning_report.csv</code> ও <code>known_women_links.csv</code> মিলিয়ে) ছবি দেখতে পারবেন।</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- Main Workbench -->
+    <section id="app" class="hidden">
+      <div class="stats-grid" id="statsGrid"></div>
+      <div class="tabs" id="tabsBar"></div>
+
+      <div class="toolbar">
+        <input type="text" class="search" id="searchInput" placeholder="সার্চ: HTML ফাইল নাম, ইমেজ URL, চাইনিজ/কোরিয়ান লেখা, বা row_id..." />
+
+        <select id="sortSelect" title="সর্টিং">
+          <option value="woman_desc">সর্ট: woman_score ↓</option>
+          <option value="girl_desc">সর্ট: child_girl_score ↓</option>
+          <option value="cjk_desc">সর্ট: অক্ষর সংখ্যা ↓</option>
+          <option value="row_asc">সর্ট: Row ID ↑</option>
+          <option value="file_asc">সর্ট: HTML ফাইল A→Z</option>
+        </select>
+
+        <select id="scriptSelect" title="লিপি ফিল্টার">
+          <option value="all">লিপি: সব</option>
+          <option value="chinese">শুধু চাইনিজ (Hanzi)</option>
+          <option value="korean">কোরিয়ান (Hangul)</option>
+          <option value="chinese+korean">চাইনিজ + কোরিয়ান</option>
+        </select>
+
+        <select id="minCharsSelect" title="ন্যূনতম চাইনিজ/কোরিয়ান অক্ষর">
+          <option value="0">অক্ষর: সব</option>
+          <option value="1">অক্ষর ≥ 1</option>
+          <option value="3">অক্ষর ≥ 3</option>
+          <option value="5">অক্ষর ≥ 5</option>
+          <option value="10">অক্ষর ≥ 10</option>
+        </select>
+
+        <span class="slider-wrap" title="আনরিভিউড AI রো-এর woman_score থ্রেশহোল্ড লাইভ পরিবর্তন">
+          High ≥ <strong id="highThrVal">0.55</strong>
+          <input type="range" id="highThrSlider" min="0.20" max="0.95" step="0.05" value="0.55" />
+        </span>
+
+        <span class="slider-wrap" title="আনরিভিউড AI রো-এর maybe থ্রেশহোল্ড লাইভ পরিবর্তন">
+          Maybe ≥ <strong id="maybeThrVal">0.30</strong>
+          <input type="range" id="maybeThrSlider" min="0.10" max="0.80" step="0.05" value="0.30" />
+        </span>
+
+        <select id="perPageSelect" title="প্রতি পেজে ছবি">
+          <option value="40">40 / পেজ</option>
+          <option value="80" selected>80 / পেজ</option>
+          <option value="120">120 / পেজ</option>
+          <option value="200">200 / পেজ</option>
+        </select>
+
+        <select id="zoomSelect" title="কার্ড সাইজ">
+          <option value="sm">ছোট গ্রিড</option>
+          <option value="md" selected>মাঝারি</option>
+          <option value="lg">বড় গ্রিড</option>
+        </select>
+
+        <label class="toggle-inline" title="একই canonical_url এর ডুপ্লিকেট লিংকগুলোতেও পরিবর্তন সিঙ্ক করুন">
+          <input type="checkbox" id="syncAliasChk" checked /> ডুপ্লিকেট সিঙ্ক
+        </label>
+
+        <label class="toggle-inline" title="cleaning_report এ পরিষ্কার করা jsDelivr লিংক থাকলে সেটি দেখান">
+          <input type="checkbox" id="showCleanedChk" /> Cleaned ছবি
+        </label>
+
+        <button class="btn btn-sm" id="clearFilterBtn" title="ফিল্টার রিসেট">↺ রিসেট</button>
+      </div>
+
+      <div class="bulkbar" id="bulkBar">
+        <button class="btn btn-sm" id="selectPageBtn">☑️ পেজ সিলেক্ট</button>
+        <button class="btn btn-sm" id="clearSelBtn">⬜ আনসিলেক্ট</button>
+        <strong id="selCountLbl">0 সিলেক্টেড</strong>
+        <span style="color:var(--muted);">|</span>
+        <button class="btn btn-sm" data-bulk="woman">👩 মহিলা</button>
+        <button class="btn btn-sm" data-bulk="maybe">🤔 Maybe</button>
+        <button class="btn btn-sm" data-bulk="child_girl">👧 শিশু মেয়ে</button>
+        <button class="btn btn-sm" data-bulk="no_woman">মহিলা নয়</button>
+        <button class="btn btn-sm" data-bulk="cjk_on">🀄 চাইনিজ আছে</button>
+        <button class="btn btn-sm" data-bulk="cjk_off">চাইনিজ নেই</button>
+        <button class="btn btn-sm" data-bulk="clean_ok">✅ পরিষ্কার (OK)</button>
+        <button class="btn btn-sm" data-bulk="mark_reviewed">✓ রিভিউড</button>
+        <button class="btn btn-sm" data-bulk="reset_ai">↺ AI ডিফল্ট</button>
+        <button class="btn btn-sm" id="clearAllEditsBtn" style="margin-left:auto;color:var(--cjk);">🗑️ সব এডিট মুছুন</button>
+      </div>
+
+      <!-- Gallery View -->
+      <div id="gallerySection">
+        <div class="pager" id="pagerTop"></div>
+        <div class="grid" id="cardGrid"></div>
+        <div class="pager" id="pagerBottom"></div>
+      </div>
+
+      <!-- HTML File Group Summary View -->
+      <div id="fileSection" class="hidden">
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th data-fsort="file">HTML ফাইল নাম</th>
+                <th class="num" data-fsort="total">মোট</th>
+                <th class="num" data-fsort="woman">মহিলা</th>
+                <th class="num" data-fsort="maybe">Maybe</th>
+                <th class="num" data-fsort="girl">শিশু মেয়ে</th>
+                <th class="num" data-fsort="cjk">চাইনিজ/কোরিয়ান</th>
+                <th class="num" data-fsort="ko">কোরিয়ান</th>
+                <th class="num" data-fsort="both">দুটোই</th>
+                <th class="num" data-fsort="clean">পরিষ্কার</th>
+                <th class="num" data-fsort="err">এরর</th>
+                <th>অ্যাকশন</th>
+              </tr>
+            </thead>
+            <tbody id="fileTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Fullscreen Lightbox Modal -->
+  <div class="modal-backdrop" id="lightbox">
+    <div class="modal">
+      <div class="modal-img-pane">
+        <img id="lbImg" referrerpolicy="no-referrer" alt="preview" />
+      </div>
+      <div class="modal-side">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+          <strong id="lbTitle">Row #0</strong>
+          <div style="display:flex;gap:5px;">
+            <button class="btn btn-sm" id="lbPrev" title="আগের ছবি (←)">◀</button>
+            <button class="btn btn-sm" id="lbNext" title="পরের ছবি (→)">▶</button>
+            <button class="btn btn-sm" id="lbClose" title="বন্ধ (Esc)">✕</button>
+          </div>
+        </div>
+
+        <div class="badges" id="lbBadges"></div>
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;" id="lbButtons">
+          <button class="btn btn-woman" id="lbBtnWoman">👩 মহিলা (W)</button>
+          <button class="btn btn-maybe" id="lbBtnMaybe">🤔 Maybe (M)</button>
+          <button class="btn btn-girl" id="lbBtnGirl">👧 শিশু মেয়ে (G)</button>
+          <button class="btn btn-cjk" id="lbBtnCjk">🀄 লেখা আছে (C)</button>
+          <button class="btn btn-ok" id="lbBtnOk" style="grid-column:span 2;">✅ পরিষ্কার / OK (O)</button>
+          <button class="btn" id="lbBtnRevNext">✓ রিভিউড + পরের (R)</button>
+          <button class="btn" id="lbBtnReset">↺ AI রিসেট</button>
+        </div>
+
+        <div class="meta-kv" id="lbMeta"></div>
+
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <a class="btn btn-sm" id="lbOpenOrig" target="_blank" rel="noopener noreferrer">↗️ অরিজিনাল খুলুন</a>
+          <a class="btn btn-sm hidden" id="lbOpenCleaned" target="_blank" rel="noopener noreferrer">✨ Cleaned খুলুন</a>
+          <button class="btn btn-sm" id="lbCopyUrl">📋 লিংক কপি</button>
+          <button class="btn btn-sm" id="lbFilterFile">📄 এই ফাইলের সব ছবি</button>
+        </div>
+
+        <div class="kbd-hints">
+          <strong>কীবোর্ড শর্টকাট:</strong><br/>
+          <kbd>W</kbd> মহিলা &nbsp; <kbd>M</kbd> Maybe &nbsp; <kbd>G</kbd> শিশু মেয়ে &nbsp; <kbd>C</kbd> চাইনিজ/কোরিয়ান<br/>
+          <kbd>O</kbd> পরিষ্কার (OK) &nbsp; <kbd>R</kbd> রিভিউড + পরের &nbsp; <kbd>←</kbd><kbd>→</kbd> নেভিগেট &nbsp; <kbd>Esc</kbd> বন্ধ
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+  (() => {
+    "use strict";
+
+    // ---------------- RFC-4180 CSV Parser & Serializer ----------------
+    function parseCSV(text) {
+      if (text.charCodeAt(0) === 0xFEFF) text = text.slice(1);
+      const rows = [];
+      let row = [];
+      let field = "";
+      let inQuotes = false;
+      const n = text.length;
+      for (let i = 0; i < n; i++) {
+        const ch = text[i];
+        if (inQuotes) {
+          if (ch === '"') {
+            if (i + 1 < n && text[i + 1] === '"') {
+              field += '"';
+              i++;
+            } else {
+              inQuotes = false;
+            }
+          } else {
+            field += ch;
+          }
+        } else {
+          if (ch === '"') {
+            inQuotes = true;
+          } else if (ch === ',') {
+            row.push(field);
+            field = "";
+          } else if (ch === '\r') {
+            if (i + 1 < n && text[i + 1] === '\n') i++;
+            row.push(field);
+            rows.push(row);
+            row = [];
+            field = "";
+          } else if (ch === '\n') {
+            row.push(field);
+            rows.push(row);
+            row = [];
+            field = "";
+          } else {
+            field += ch;
+          }
+        }
+      }
+      if (field.length > 0 || row.length > 0) {
+        row.push(field);
+        rows.push(row);
+      }
+      if (!rows.length) return { headers: [], data: [] };
+      const headers = rows[0].map(h => h.trim());
+      const data = [];
+      for (let r = 1; r < rows.length; r++) {
+        const arr = rows[r];
+        if (arr.length === 1 && arr[0].trim() === "") continue;
+        const obj = {};
+        for (let c = 0; c < headers.length; c++) {
+          obj[headers[c]] = arr[c] !== undefined ? arr[c] : "";
+        }
+        data.push(obj);
+      }
+      return { headers, data };
+    }
+
+    function csvEscape(v) {
+      const s = v === null || v === undefined ? "" : String(v);
+      if (/[",\r\n]/.test(s)) return '"' + s.replace(/"/g, '""') + '"';
+      return s;
+    }
+
+    function toCSV(headers, rows) {
+      const lines = [headers.map(csvEscape).join(",")];
+      for (const r of rows) {
+        lines.push(headers.map(h => csvEscape(r[h])).join(","));
+      }
+      return "\uFEFF" + lines.join("\r\n") + "\r\n";
+    }
+
+    function downloadText(filename, content, mime = "text/csv;charset=utf-8") {
+      const blob = new Blob([content], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
+    }
+
+    function canonicalizeUrl(url) {
+      let u = (url || "").trim().replace(/[?#].*$/, "");
+      u = u.replace(/(\.(?:jpe?g|png|webp|gif)).*$/i, "$1");
+      return u;
+    }
+
+    function escHtml(s) {
+      return String(s || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    // ---------------- Application State ----------------
+    const state = {
+      rows: [],           // normalized original rows
+      overrides: {},      // keyed by row_id: { has_woman?, has_chinese?, reviewed?, edited? }
+      storageKey: "",
+      activeTab: "woman",
+      search: "",
+      sort: "woman_desc",
+      script: "all",
+      minChars: 0,
+      highThr: 0.55,
+      maybeThr: 0.30,
+      perPage: 80,
+      page: 1,
+      viewMode: "gallery", // gallery | files
+      fileSort: "woman",
+      fileSortAsc: false,
+      selected: new Set(),
+      syncAlias: true,
+      showCleaned: false,
+      filtered: [],
+      lbIndex: -1,
+      brokenUrls: new Set(),
+      datasetName: "",
+    };
+
+    const $ = id => document.getElementById(id);
+
+    function showToast(msg) {
+      const el = $("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => el.classList.remove("show"), 2000);
+    }
+
+    // Effective labels combine AI output + live thresholds + manual overrides
+    function effWoman(r) {
+      const ov = state.overrides[r.row_id];
+      if (ov && ov.has_woman !== undefined) return ov.has_woman;
+      // Preserve prev_verified, skipped, error, or raw un-scanned
+      if (r.detected_by === "prev_verified") return r.has_woman;
+      if (r.status === "skipped_icon" || r.status === "skipped_tiny") return "skipped";
+      if (r.has_woman === "error" || r.has_woman === "unscanned") return r.has_woman;
+      if (r.has_woman === "child_girl") {
+        // Keep child_girl unless threshold slider pushes woman_score above highThr
+        if (r._wScore >= state.highThr) return "true";
+        return "child_girl";
+      }
+      if (r.woman_source === "yolo_yunet_clip") {
+        if (r._wScore >= state.highThr) return "true";
+        if (r._wScore >= state.maybeThr) return "maybe";
+        if (r._gScore >= 0.42 && r.person_label === "child_girl") return "child_girl";
+        return "false";
+      }
+      return r.has_woman || "false";
+    }
+
+    function effChinese(r) {
+      const ov = state.overrides[r.row_id];
+      if (ov && ov.has_chinese !== undefined) return ov.has_chinese;
+      return r.has_chinese || "false";
+    }
+
+    function isReviewed(r) {
+      return !!(state.overrides[r.row_id] && state.overrides[r.row_id].reviewed);
+    }
+
+    function isEdited(r) {
+      return !!(state.overrides[r.row_id] && state.overrides[r.row_id].edited);
+    }
+
+    function isErrorRow(r) {
+      const st = r.status || "";
+      if (st && !["ok", "cached", "skipped_icon", "skipped_tiny", "unscanned"].includes(st)) return true;
+      return effWoman(r) === "error" || effChinese(r) === "error" || state.brokenUrls.has(r.img_link);
+    }
+
+    function isSpecialCat(r) {
+      return ["ui_icon", "ui_banner", "gif_icon", "auth_doc", "tiny_image"].includes(r.url_category);
+    }
+
+    function saveOverrides() {
+      if (!state.storageKey) return;
+      try {
+        localStorage.setItem(state.storageKey, JSON.stringify(state.overrides));
+      } catch (e) {
+        console.warn("localStorage save failed:", e);
+      }
+    }
+
+    function loadOverrides() {
+      if (!state.storageKey) return;
+      try {
+        const raw = localStorage.getItem(state.storageKey);
+        state.overrides = raw ? JSON.parse(raw) : {};
+      } catch {
+        state.overrides = {};
+      }
+    }
+
+    function buildStorageKey(rows) {
+      const first = rows[0] ? rows[0].img_link : "";
+      const last = rows[rows.length - 1] ? rows[rows.length - 1].img_link : "";
+      return `img_review_v1_${rows.length}_${first.slice(-18)}_${last.slice(-18)}`;
+    }
+
+    // Apply edit to a row (and optionally its canonical_url aliases)
+    function applyOverride(rowIds, patchFn) {
+      const targetSet = new Set(rowIds);
+      if (state.syncAlias) {
+        const canons = new Set();
+        for (const id of rowIds) {
+          const r = state.rows[id - 1];
+          if (r) canons.add(r.canonical_url);
+        }
+        for (const r of state.rows) {
+          if (canons.has(r.canonical_url)) targetSet.add(r.row_id);
+        }
+      }
+      for (const id of targetSet) {
+        const cur = state.overrides[id] ? { ...state.overrides[id] } : {};
+        const next = patchFn(cur, state.rows[id - 1]);
+        if (!next || Object.keys(next).length === 0) {
+          delete state.overrides[id];
+        } else {
+          state.overrides[id] = next;
+        }
+      }
+      saveOverrides();
+    }
+
+    // ---------------- Loading CSV ----------------
+    function normalizeLoadedRows(parsed, filename) {
+      const { headers, data } = parsed;
+      const isRawLinks = headers.includes("img link") && !headers.includes("has_woman");
+      const seenCanon = new Set();
+      const rows = data.map((d, i) => {
+        const rowId = Number(d.row_id) || (i + 1);
+        const link = (d["img link"] || d.img_link || d["Original URL"] || "").trim();
+        const fname = (d["file name"] || d.file_name || "").trim();
+        const canon = (d.canonical_url || canonicalizeUrl(link)).trim();
+        const isAlias = d.is_dedup_alias ? d.is_dedup_alias === "true" : seenCanon.has(canon);
+        seenCanon.add(canon);
+
+        let urlCat = (d.url_category || "product").trim();
+        if (isRawLinks) {
+          const low = canon.toLowerCase();
+          const m = canon.match(/-tps-(\d+)-(\d+)/i) || canon.match(/\/tfs\/[^/]*?-(\d+)-(\d+)\./i);
+          if (low.endsWith(".gif")) urlCat = "gif_icon";
+          else if (m && Number(m[1]) < 150 && Number(m[2]) < 150) urlCat = "ui_icon";
+          else if (m && (Number(m[1]) < 150 || Number(m[2]) < 150)) urlCat = "ui_banner";
+          else if (low.includes("av-auth-doc")) urlCat = "auth_doc";
+        }
+
+        const wScore = parseFloat(d.woman_score || "0") || 0;
+        const gScore = parseFloat(d.child_girl_score || "0") || 0;
+        const chCnt = parseInt(d.chinese_char_count || "0", 10) || 0;
+        const hanCnt = parseInt(d.hanzi_char_count || "0", 10) || 0;
+        const koCnt = parseInt(d.korean_char_count || "0", 10) || 0;
+
+        return {
+          row_id: rowId,
+          file_name: fname,
+          img_link: link,
+          canonical_url: canon,
+          is_dedup_alias: isAlias ? "true" : "false",
+          url_category: urlCat,
+          width: d.width || "",
+          height: d.height || "",
+          slices_scanned: d.slices_scanned || "0",
+          has_person: d.has_person || "false",
+          person_count: d.person_count || "0",
+          face_count: d.face_count || "0",
+          detected_by: d.detected_by || (isRawLinks ? "none" : ""),
+          has_woman: d.has_woman || (isRawLinks ? "unscanned" : "false"),
+          woman_score: d.woman_score || "0.0",
+          child_girl_score: d.child_girl_score || "0.0",
+          person_label: d.person_label || "",
+          woman_source: d.woman_source || "",
+          has_chinese: d.has_chinese || (isRawLinks ? "unscanned" : "false"),
+          has_hanzi: d.has_hanzi || "false",
+          has_korean: d.has_korean || "false",
+          cjk_scripts: d.cjk_scripts || "none",
+          chinese_char_count: String(chCnt),
+          hanzi_char_count: String(hanCnt),
+          korean_char_count: String(koCnt),
+          chinese_text: d.chinese_text || "",
+          korean_text: d.korean_text || "",
+          chinese_source: d.chinese_source || "",
+          cleaned_jsdelivr_url: d.cleaned_jsdelivr_url || "",
+          status: d.status || (isRawLinks ? "unscanned" : "ok"),
+          error: d.error || "",
+          _wScore: wScore,
+          _gScore: gScore,
+          _chCnt: chCnt,
+          _searchBlob: `${rowId} ${fname} ${link} ${d.chinese_text || ""} ${d.korean_text || ""}`.toLowerCase(),
+        };
+      });
+
+      // Ensure 1-based contiguous index mapping
+      rows.forEach((r, idx) => { r.row_id = idx + 1; });
+      state.rows = rows;
+      state.datasetName = filename;
+      state.selected.clear();
+      state.brokenUrls.clear();
+      state.storageKey = buildStorageKey(rows);
+      loadOverrides();
+
+      // Default tab: show "woman" if any exist, else "all"
+      const hasAnyWoman = rows.some(r => effWoman(r) === "true");
+      const hasAnyMaybe = rows.some(r => effWoman(r) === "maybe");
+      state.activeTab = hasAnyWoman ? "woman" : (hasAnyMaybe ? "maybe" : "all");
+      state.page = 1;
+
+      $("dropzone").classList.add("hidden");
+      $("app").classList.remove("hidden");
+      $("exportDropdown").classList.remove("hidden");
+      $("viewModeBtn").classList.remove("hidden");
+      $("mergeExtraBtn").classList.remove("hidden");
+      $("datasetLabel").textContent = `${filename} (${rows.length.toLocaleString()} লিংক)`;
+      renderAll();
+      showToast(`${rows.length.toLocaleString()}টি লিংক লোড হয়েছে`);
+    }
+
+    function mergeExtraCSV(parsed, fname) {
+      const { headers, data } = parsed;
+      let matched = 0;
+      if (headers.includes("Original URL") && headers.includes("Status")) {
+        // cleaning_report.csv
+        const map = new Map();
+        for (const d of data) {
+          const orig = (d["Original URL"] || "").trim();
+          if (!orig) continue;
+          const canon = canonicalizeUrl(orig);
+          const st = (d.Status || "").trim().toLowerCase();
+          if (st !== "cleaned" && st !== "no_chinese") continue;
+          const prev = map.get(canon);
+          if (!prev || (prev.st !== "cleaned" && st === "cleaned")) {
+            map.set(canon, {
+              st,
+              finalUrl: (d["Final URL (jsDelivr if modified)"] || "").trim(),
+              txt: (d["Erased Chinese Text"] || "").trim(),
+            });
+          }
+        }
+        for (const r of state.rows) {
+          const hit = map.get(r.canonical_url);
+          if (!hit) continue;
+          matched++;
+          if (hit.st === "cleaned") {
+            r.has_chinese = "true";
+            r.has_hanzi = "true";
+            r.cjk_scripts = r.has_korean === "true" ? "chinese+korean" : "chinese";
+            r.chinese_text = hit.txt;
+            const cnt = (hit.txt.match(/[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]/g) || []).length;
+            r.hanzi_char_count = String(cnt);
+            r.chinese_char_count = String(cnt);
+            r._chCnt = cnt;
+            r.cleaned_jsdelivr_url = hit.finalUrl;
+            r.chinese_source = "cleaning_report";
+          } else if (r.has_chinese === "unscanned") {
+            r.has_chinese = "false";
+            r.cjk_scripts = "none";
+            r.chinese_source = "cleaning_report";
+          }
+          r._searchBlob = `${r.row_id} ${r.file_name} ${r.img_link} ${r.chinese_text}`.toLowerCase();
+        }
+        showToast(`${fname}: ${matched}টি চাইনিজ রিপোর্ট মিলেছে`);
+      } else if (headers.includes("category") && (headers.includes("canonical_url") || headers.includes("original_url"))) {
+        // known_women_links.csv
+        const map = new Map();
+        for (const d of data) {
+          const canon = canonicalizeUrl(d.canonical_url || d.original_url || d.listed_url || "");
+          if (canon) map.set(canon, { cat: (d.category || "woman").trim().toLowerCase(), idx: d.index || "" });
+        }
+        for (const r of state.rows) {
+          const hit = map.get(r.canonical_url);
+          if (!hit) continue;
+          matched++;
+          r.detected_by = "prev_verified";
+          r.woman_source = `known_women_list:#${hit.idx}`;
+          if (hit.cat === "woman") {
+            r.has_woman = "true";
+            r.woman_score = "1.0";
+            r._wScore = 1.0;
+            r.person_label = "woman";
+          } else {
+            r.has_woman = "child_girl";
+            r.child_girl_score = "1.0";
+            r._gScore = 1.0;
+            r.person_label = "child_girl";
+          }
+        }
+        showToast(`${fname}: ${matched}টি পূর্ব-যাচাইকৃত লিংক মিলেছে`);
+      } else {
+        showToast(`অচেনা ফরম্যাট: ${fname}`);
+      }
+      renderAll();
+    }
+
+    function readFileAsText(file, cb) {
+      const reader = new FileReader();
+      reader.onload = e => cb(e.target.result, file.name);
+      reader.readAsText(file, "utf-8");
+    }
+
+    // ---------------- Counting & Filtering ----------------
+    function computeCounts() {
+      const c = {
+        all: state.rows.length,
+        woman: 0,
+        maybe: 0,
+        child_girl: 0,
+        chinese: 0,
+        korean: 0,
+        both: 0,
+        flagged: 0,
+        prev_verified: 0,
+        clean: 0,
+        special: 0,
+        errors: 0,
+        unreviewed: 0,
+        edited: 0,
+        files: new Set(),
+      };
+      for (const r of state.rows) {
+        c.files.add(r.file_name);
+        const w = effWoman(r);
+        const ch = effChinese(r);
+        const isW = w === "true";
+        const isM = w === "maybe";
+        const isG = w === "child_girl";
+        const isC = ch === "true";
+        const isK = r.has_korean === "true";
+        const err = isErrorRow(r);
+
+        if (isW) c.woman++;
+        if (isM) c.maybe++;
+        if (isG) c.child_girl++;
+        if (isC) c.chinese++;
+        if (isK) c.korean++;
+        if ((isW || isM) && isC) c.both++;
+        if (isW || isM || isC) c.flagged++;
+        if (r.detected_by === "prev_verified") c.prev_verified++;
+        if (w === "false" && ch === "false" && !err && r.status !== "skipped_icon" && r.status !== "skipped_tiny") c.clean++;
+        if (isSpecialCat(r)) c.special++;
+        if (err) c.errors++;
+        if (!isReviewed(r)) c.unreviewed++;
+        if (isEdited(r)) c.edited++;
+      }
+      c.fileCount = c.files.size;
+      return c;
+    }
+
+    function matchesTab(r, tab) {
+      const w = effWoman(r);
+      const ch = effChinese(r);
+      const err = isErrorRow(r);
+      switch (tab) {
+        case "all": return true;
+        case "woman": return w === "true";
+        case "maybe": return w === "maybe";
+        case "child_girl": return w === "child_girl";
+        case "chinese": return ch === "true";
+        case "korean": return r.has_korean === "true";
+        case "both": return (w === "true" || w === "maybe") && ch === "true";
+        case "flagged": return w === "true" || w === "maybe" || ch === "true";
+        case "prev_verified": return r.detected_by === "prev_verified";
+        case "clean": return w === "false" && ch === "false" && !err && r.status !== "skipped_icon" && r.status !== "skipped_tiny";
+        case "special": return isSpecialCat(r);
+        case "errors": return err;
+        case "unreviewed": return !isReviewed(r);
+        case "edited": return isEdited(r);
+        default: return true;
+      }
+    }
+
+    function updateFiltered() {
+      const q = state.search.trim().toLowerCase();
+      const tokens = q ? q.split(/\s+/).filter(Boolean) : [];
+      const minC = state.minChars;
+      const scr = state.script;
+
+      const list = [];
+      for (const r of state.rows) {
+        if (!matchesTab(r, state.activeTab)) continue;
+        if (minC > 0 && r._chCnt < minC) continue;
+        if (scr !== "all") {
+          if (scr === "korean" && r.has_korean !== "true") continue;
+          if (scr === "chinese" && r.cjk_scripts !== "chinese") continue;
+          if (scr === "chinese+korean" && r.cjk_scripts !== "chinese+korean") continue;
+        }
+        if (tokens.length) {
+          let ok = true;
+          for (const t of tokens) {
+            if (!r._searchBlob.includes(t)) { ok = false; break; }
+          }
+          if (!ok) continue;
+        }
+        list.push(r);
+      }
+
+      switch (state.sort) {
+        case "woman_desc":
+          list.sort((a, b) => (b._wScore - a._wScore) || (a.row_id - b.row_id));
+          break;
+        case "girl_desc":
+          list.sort((a, b) => (b._gScore - a._gScore) || (a.row_id - b.row_id));
+          break;
+        case "cjk_desc":
+          list.sort((a, b) => (b._chCnt - a._chCnt) || (a.row_id - b.row_id));
+          break;
+        case "file_asc":
+          list.sort((a, b) => a.file_name.localeCompare(b.file_name) || (a.row_id - b.row_id));
+          break;
+        default:
+          list.sort((a, b) => a.row_id - b.row_id);
+      }
+      state.filtered = list;
+    }
+
+    // ---------------- Rendering ----------------
+    function renderStatsAndTabs(c) {
+      $("statsGrid").innerHTML = `
+        <div class="stat-card" data-jump="all"><div class="lbl">মোট লিংক (${c.fileCount} ফাইল)</div><div class="val">${c.all.toLocaleString()}</div></div>
+        <div class="stat-card" data-jump="woman"><div class="lbl">👩 মহিলা (নিশ্চিত)</div><div class="val c-woman">${c.woman.toLocaleString()}</div></div>
+        <div class="stat-card" data-jump="maybe"><div class="lbl">🤔 সন্দেহজনক</div><div class="val c-maybe">${c.maybe.toLocaleString()}</div></div>
+        <div class="stat-card" data-jump="child_girl"><div class="lbl">👧 শিশু মেয়ে (আলাদা)</div><div class="val c-girl">${c.child_girl.toLocaleString()}</div></div>
+        <div class="stat-card" data-jump="chinese"><div class="lbl">🀄 চাইনিজ/কোরিয়ান</div><div class="val c-cjk">${c.chinese.toLocaleString()}</div></div>
+        <div class="stat-card" data-jump="korean"><div class="lbl">🇰🇷 কোরিয়ান</div><div class="val c-ko">${c.korean.toLocaleString()}</div></div>
+        <div class="stat-card" data-jump="both"><div class="lbl">⚠️ দুটোই আছে</div><div class="val c-cjk">${c.both.toLocaleString()}</div></div>
+        <div class="stat-card" data-jump="clean"><div class="lbl">✅ পরিষ্কার</div><div class="val c-ok">${c.clean.toLocaleString()}</div></div>
+        <div class="stat-card" data-jump="errors"><div class="lbl">❌ এরর</div><div class="val c-maybe">${c.errors.toLocaleString()}</div></div>
+      `;
+
+      const tabDefs = [
+        ["woman", "👩 মহিলা (নিশ্চিত)", c.woman],
+        ["maybe", "🤔 সন্দেহজনক", c.maybe],
+        ["child_girl", "👧 শিশু মেয়ে", c.child_girl],
+        ["chinese", "🀄 চাইনিজ/কোরিয়ান", c.chinese],
+        ["korean", "🇰🇷 কোরিয়ান", c.korean],
+        ["both", "⚠️ দুটোই", c.both],
+        ["flagged", "🚩 যেকোনো ফ্ল্যাগড", c.flagged],
+        ["prev_verified", "📌 আগেই ভেরিফায়েড", c.prev_verified],
+        ["clean", "✅ পরিষ্কার", c.clean],
+        ["special", "🏷️ আইকন/ব্যানার/Auth", c.special],
+        ["errors", "❌ এরর", c.errors],
+        ["unreviewed", "👁️ রিভিউ বাকি", c.unreviewed],
+        ["edited", "✏️ সংশোধিত", c.edited],
+        ["all", "সব", c.all],
+      ];
+      $("tabsBar").innerHTML = tabDefs.map(([id, label, cnt]) =>
+        `<button class="tab ${state.activeTab === id ? "active" : ""}" data-tab="${id}">${label} <span class="cnt">${cnt.toLocaleString()}</span></button>`
+      ).join("");
+
+      // Update export menu counts
+      $("exAll").textContent = c.all;
+      $("exWoman").textContent = c.woman;
+      $("exMaybe").textContent = c.maybe;
+      $("exGirl").textContent = c.child_girl;
+      $("exCjk").textContent = c.chinese;
+      $("exKo").textContent = c.korean;
+      $("exBoth").textContent = c.both;
+      $("exFlag").textContent = c.flagged;
+      $("exClean").textContent = c.clean;
+      $("exErr").textContent = c.errors;
+      $("exFiles").textContent = c.fileCount;
+    }
+
+    function renderPager(el, total, totalPages, start, end) {
+      el.innerHTML = `
+        <div>দেখানো হচ্ছে <strong>${total ? start + 1 : 0}–${end}</strong> / <strong>${total.toLocaleString()}</strong> লিংক</div>
+        <div class="pager-btns">
+          <button class="btn btn-sm" data-page="1" ${state.page <= 1 ? "disabled" : ""}>⏮</button>
+          <button class="btn btn-sm" data-page="${state.page - 1}" ${state.page <= 1 ? "disabled" : ""}>◀ আগের</button>
+          <span>পেজ <input type="number" min="1" max="${totalPages}" value="${state.page}" class="page-jump" /> / ${totalPages}</span>
+          <button class="btn btn-sm" data-page="${state.page + 1}" ${state.page >= totalPages ? "disabled" : ""}>পরের ▶</button>
+          <button class="btn btn-sm" data-page="${totalPages}" ${state.page >= totalPages ? "disabled" : ""}>⏭</button>
+        </div>
+      `;
+    }
+
+    function cardBadgesHtml(r, w, ch) {
+      const parts = [];
+      if (w === "true") parts.push(`<span class="badge b-woman">👩 মহিলা ${r.detected_by === "prev_verified" ? "(আগের)" : (r._wScore * 100).toFixed(0) + "%"}</span>`);
+      else if (w === "maybe") parts.push(`<span class="badge b-maybe">🤔 Maybe ${(r._wScore * 100).toFixed(0)}%</span>`);
+      else if (w === "child_girl") parts.push(`<span class="badge b-girl">👧 শিশু মেয়ে</span>`);
+      else if (w === "skipped") parts.push(`<span class="badge b-meta">⏭️ স্কিপ</span>`);
+
+      if (ch === "true") {
+        if (r.cjk_scripts === "korean") {
+          parts.push(`<span class="badge b-ko">🇰🇷 কোরিয়ান (${r.korean_char_count})</span>`);
+        } else if (r.cjk_scripts === "chinese+korean") {
+          parts.push(`<span class="badge b-cjk">🀄+🇰🇷 (${r.chinese_char_count})</span>`);
+        } else {
+          parts.push(`<span class="badge b-cjk">🀄 চাইনিজ${r._chCnt ? " (" + r._chCnt + ")" : ""}</span>`);
+        }
+      }
+      if (w === "false" && ch === "false" && !isErrorRow(r)) {
+        parts.push(`<span class="badge b-ok">✓ পরিষ্কার</span>`);
+      }
+      if (r.detected_by === "prev_verified") parts.push(`<span class="badge b-meta">PREV</span>`);
+      else if (r.detected_by && r.detected_by !== "none") parts.push(`<span class="badge b-meta">${escHtml(r.detected_by)}</span>`);
+      if (r.url_category && r.url_category !== "product") parts.push(`<span class="badge b-meta">${escHtml(r.url_category)}</span>`);
+      if (r.cleaned_jsdelivr_url) parts.push(`<span class="badge b-meta" title="cleaning_report এ পরিষ্কার ছবি আছে">CLEANED</span>`);
+      if (r.is_dedup_alias === "true") parts.push(`<span class="badge b-meta">ALIAS</span>`);
+      if (isEdited(r)) parts.push(`<span class="badge b-meta" style="color:var(--accent);border-color:var(--accent);">EDITED</span>`);
+      return parts.join("");
+    }
+
+    function renderGallery() {
+      const total = state.filtered.length;
+      $("exCur").textContent = total;
+      const totalPages = Math.max(1, Math.ceil(total / state.perPage));
+      if (state.page > totalPages) state.page = totalPages;
+      if (state.page < 1) state.page = 1;
+      const start = (state.page - 1) * state.perPage;
+      const end = Math.min(total, start + state.perPage);
+      const slice = state.filtered.slice(start, end);
+
+      renderPager($("pagerTop"), total, totalPages, start, end);
+      renderPager($("pagerBottom"), total, totalPages, start, end);
+      $("selCountLbl").textContent = `${state.selected.size} সিলেক্টেড`;
+
+      if (!slice.length) {
+        $("cardGrid").innerHTML = `<div style="grid-column:1/-1;text-align:center;padding:48px;color:var(--muted);background:var(--surface);border:1px solid var(--border);border-radius:10px;">এই ফিল্টারে কোনো ছবি পাওয়া যায়নি।</div>`;
+        return;
+      }
+
+      const html = slice.map((r, i) => {
+        const w = effWoman(r);
+        const ch = effChinese(r);
+        const rev = isReviewed(r);
+        const sel = state.selected.has(r.row_id);
+        const cls = [
+          "card",
+          w === "true" ? "is-woman" : "",
+          w === "maybe" ? "is-maybe" : "",
+          w === "child_girl" ? "is-girl" : "",
+          ch === "true" ? "is-cjk" : "",
+          rev ? "is-reviewed" : "",
+          sel ? "is-selected" : "",
+        ].filter(Boolean).join(" ");
+
+        const displayUrl = (state.showCleaned && r.cleaned_jsdelivr_url) ? r.cleaned_jsdelivr_url : r.img_link;
+        const dims = (r.width && r.height) ? `${r.width}×${r.height}` : "";
+
+        return `
+          <article class="${cls}" data-row="${r.row_id}" data-fidx="${start + i}">
+            <div class="thumb-wrap" data-open-lb="${start + i}">
+              <input type="checkbox" class="sel-chk" data-sel="${r.row_id}" ${sel ? "checked" : ""} />
+              <img src="${escHtml(displayUrl)}" loading="lazy" decoding="async" referrerpolicy="no-referrer" alt="img ${r.row_id}" data-url="${escHtml(r.img_link)}" />
+              <span class="row-tag">#${r.row_id}</span>
+              ${dims ? `<span class="dim-tag">${escHtml(dims)}</span>` : ""}
+            </div>
+            <div class="card-body">
+              <div class="badges">${cardBadgesHtml(r, w, ch)}</div>
+              <div class="fname" title="${escHtml(r.file_name)}">${escHtml(r.file_name || "(no file name)")}</div>
+              ${r.chinese_text ? `<div class="ocr-snippet" title="${escHtml(r.chinese_text)}">${escHtml(r.chinese_text)}</div>` : ""}
+              ${r.error ? `<div class="err-snippet" title="${escHtml(r.error)}">⚠️ ${escHtml(r.error)}</div>` : ""}
+              <div class="card-actions">
+                <button class="btn btn-sm btn-woman ${w === "true" ? "active" : ""}" data-act="woman" data-id="${r.row_id}" title="মহিলা টগল">👩 মহিলা</button>
+                <button class="btn btn-sm btn-girl ${w === "child_girl" ? "active" : ""}" data-act="girl" data-id="${r.row_id}" title="শিশু মেয়ে টগল">👧 শিশু</button>
+                <button class="btn btn-sm btn-cjk ${ch === "true" ? "active" : ""}" data-act="cjk" data-id="${r.row_id}" title="চাইনিজ/কোরিয়ান লেখা টগল">🀄 লেখা</button>
+                <button class="btn btn-sm btn-ok ${w === "false" && ch === "false" && rev ? "active" : ""}" data-act="ok" data-id="${r.row_id}" title="পরিষ্কার / OK মার্ক">✓ OK</button>
+              </div>
+              <div class="card-links">
+                <a href="${escHtml(r.img_link)}" target="_blank" rel="noopener noreferrer">↗️ লিংক</a>
+                <button class="link-btn" data-copy="${escHtml(r.img_link)}">📋 কপি</button>
+                <button class="link-btn" data-filter-file="${escHtml(r.file_name)}">📄 ফাইল</button>
+              </div>
+            </div>
+          </article>
+        `;
+      }).join("");
+
+      const grid = $("cardGrid");
+      grid.innerHTML = html;
+
+      // Attach broken-image handler cleanly
+      grid.querySelectorAll("img").forEach(img => {
+        img.addEventListener("error", () => {
+          const orig = img.dataset.url;
+          if (orig && img.src !== orig) {
+            img.src = orig;
+            return;
+          }
+          state.brokenUrls.add(orig);
+          const wrap = img.parentElement;
+          img.remove();
+          const div = document.createElement("div");
+          div.className = "thumb-err";
+          div.innerHTML = "⚠️ লোড হয়নি<br/><small>(ক্লিক করে লিংক খুলুন)</small>";
+          wrap.appendChild(div);
+        });
+      });
+    }
+
+    function buildFileSummary() {
+      const map = new Map();
+      for (const r of state.rows) {
+        let e = map.get(r.file_name);
+        if (!e) {
+          e = { file: r.file_name, total: 0, woman: 0, maybe: 0, girl: 0, cjk: 0, ko: 0, both: 0, flagged: 0, clean: 0, skipped: 0, err: 0 };
+          map.set(r.file_name, e);
+        }
+        e.total++;
+        const w = effWoman(r);
+        const ch = effChinese(r);
+        const err = isErrorRow(r);
+        if (w === "true") e.woman++;
+        else if (w === "maybe") e.maybe++;
+        else if (w === "child_girl") e.girl++;
+        if (ch === "true") e.cjk++;
+        if (r.has_korean === "true") e.ko++;
+        if ((w === "true" || w === "maybe") && ch === "true") e.both++;
+        if (w === "true" || w === "maybe" || ch === "true") e.flagged++;
+        if (r.status === "skipped_icon" || r.status === "skipped_tiny") e.skipped++;
+        else if (err) e.err++;
+        else if (w === "false" && ch === "false") e.clean++;
+      }
+      return Array.from(map.values());
+    }
+
+    function renderFileTable() {
+      const q = state.search.trim().toLowerCase();
+      let list = buildFileSummary();
+      if (q) list = list.filter(x => x.file.toLowerCase().includes(q));
+      const key = state.fileSort;
+      const dir = state.fileSortAsc ? 1 : -1;
+      list.sort((a, b) => {
+        if (key === "file") return a.file.localeCompare(b.file) * dir;
+        return ((a[key] - b[key]) * dir) || a.file.localeCompare(b.file);
+      });
+
+      $("fileTableBody").innerHTML = list.map(x => `
+        <tr>
+          <td style="max-width:460px;word-break:break-word;">${escHtml(x.file)}</td>
+          <td class="num">${x.total}</td>
+          <td class="num ${x.woman ? "c-woman" : ""}"><strong>${x.woman}</strong></td>
+          <td class="num ${x.maybe ? "c-maybe" : ""}">${x.maybe}</td>
+          <td class="num ${x.girl ? "c-girl" : ""}">${x.girl}</td>
+          <td class="num ${x.cjk ? "c-cjk" : ""}"><strong>${x.cjk}</strong></td>
+          <td class="num ${x.ko ? "c-ko" : ""}">${x.ko}</td>
+          <td class="num">${x.both}</td>
+          <td class="num c-ok">${x.clean}</td>
+          <td class="num ${x.err ? "c-maybe" : ""}">${x.err}</td>
+          <td><button class="btn btn-sm" data-filter-file="${escHtml(x.file)}">ছবি দেখুন</button></td>
+        </tr>
+      `).join("");
+    }
+
+    function renderAll() {
+      const counts = computeCounts();
+      renderStatsAndTabs(counts);
+      updateFiltered();
+      if (state.viewMode === "gallery") {
+        $("gallerySection").classList.remove("hidden");
+        $("bulkBar").classList.remove("hidden");
+        $("fileSection").classList.add("hidden");
+        $("viewModeBtn").textContent = "📄 ফাইল ভিউ";
+        renderGallery();
+      } else {
+        $("gallerySection").classList.add("hidden");
+        $("bulkBar").classList.add("hidden");
+        $("fileSection").classList.remove("hidden");
+        $("viewModeBtn").textContent = "🖼️ গ্যালারি ভিউ";
+        renderFileTable();
+      }
+      if (state.lbIndex >= 0 && $("lightbox").classList.contains("open")) {
+        renderLightbox();
+      }
+    }
+
+    // ---------------- Lightbox ----------------
+    function openLightbox(filteredIdx) {
+      if (filteredIdx < 0 || filteredIdx >= state.filtered.length) return;
+      state.lbIndex = filteredIdx;
+      $("lightbox").classList.add("open");
+      renderLightbox();
+    }
+
+    function closeLightbox() {
+      $("lightbox").classList.remove("open");
+      state.lbIndex = -1;
+    }
+
+    function renderLightbox() {
+      if (state.lbIndex < 0 || state.lbIndex >= state.filtered.length) {
+        closeLightbox();
+        return;
+      }
+      const r = state.filtered[state.lbIndex];
+      const w = effWoman(r);
+      const ch = effChinese(r);
+      const url = (state.showCleaned && r.cleaned_jsdelivr_url) ? r.cleaned_jsdelivr_url : r.img_link;
+      $("lbImg").src = url;
+      $("lbTitle").textContent = `Row #${r.row_id} (${state.lbIndex + 1} / ${state.filtered.length})`;
+      $("lbBadges").innerHTML = cardBadgesHtml(r, w, ch);
+
+      $("lbBtnWoman").classList.toggle("active", w === "true");
+      $("lbBtnMaybe").classList.toggle("active", w === "maybe");
+      $("lbBtnGirl").classList.toggle("active", w === "child_girl");
+      $("lbBtnCjk").classList.toggle("active", ch === "true");
+      $("lbBtnOk").classList.toggle("active", w === "false" && ch === "false" && isReviewed(r));
+
+      $("lbMeta").innerHTML = `
+        <div class="k">HTML ফাইল</div><div class="v">${escHtml(r.file_name)}</div>
+        <div class="k">ইমেজ সাইজ</div><div class="v">${r.width && r.height ? `${r.width} × ${r.height} px` : "—"} ${Number(r.slices_scanned) > 1 ? `(${r.slices_scanned} slices)` : ""}</div>
+        <div class="k">woman_score</div><div class="v"><strong>${(r._wScore * 100).toFixed(1)}%</strong> (${escHtml(r.person_label || "—")})</div>
+        <div class="k">child_girl_score</div><div class="v">${(r._gScore * 100).toFixed(1)}%</div>
+        <div class="k">ডিটেক্টর</div><div class="v">${escHtml(r.detected_by || "none")} (P:${r.person_count}, F:${r.face_count})</div>
+        <div class="k">উৎস (মহিলা)</div><div class="v">${escHtml(r.woman_source || "—")}</div>
+        <div class="k">লিপি (OCR)</div><div class="v">${escHtml(r.cjk_scripts || "none")} | Hanzi: ${r.hanzi_char_count}, Korean: ${r.korean_char_count}</div>
+        <div class="k">শনাক্ত লেখা</div><div class="v" style="color:var(--cjk);">${escHtml(r.chinese_text || "—")}</div>
+        <div class="k">উৎস (OCR)</div><div class="v">${escHtml(r.chinese_source || "—")}</div>
+        <div class="k">স্ট্যাটাস</div><div class="v">${escHtml(r.status)}${r.error ? ` — ${escHtml(r.error)}` : ""}</div>
+        <div class="k">URL</div><div class="v" style="font-size:11px;">${escHtml(r.img_link)}</div>
+      `;
+
+      $("lbOpenOrig").href = r.img_link;
+      if (r.cleaned_jsdelivr_url) {
+        $("lbOpenCleaned").href = r.cleaned_jsdelivr_url;
+        $("lbOpenCleaned").classList.remove("hidden");
+      } else {
+        $("lbOpenCleaned").classList.add("hidden");
+      }
+    }
+
+    // ---------------- Row Quick Actions ----------------
+    function toggleRowAction(rowId, act) {
+      const r = state.rows[rowId - 1];
+      if (!r) return;
+      const curW = effWoman(r);
+      const curC = effChinese(r);
+      applyOverride([rowId], cur => {
+        if (act === "woman") {
+          cur.has_woman = curW === "true" ? "false" : "true";
+          cur.reviewed = true;
+          cur.edited = true;
+        } else if (act === "maybe") {
+          cur.has_woman = curW === "maybe" ? "false" : "maybe";
+          cur.reviewed = true;
+          cur.edited = true;
+        } else if (act === "girl") {
+          cur.has_woman = curW === "child_girl" ? "false" : "child_girl";
+          cur.reviewed = true;
+          cur.edited = true;
+        } else if (act === "cjk") {
+          cur.has_chinese = curC === "true" ? "false" : "true";
+          cur.reviewed = true;
+          cur.edited = true;
+        } else if (act === "ok") {
+          cur.has_woman = "false";
+          cur.has_chinese = "false";
+          cur.reviewed = true;
+          cur.edited = true;
+        } else if (act === "reviewed") {
+          cur.reviewed = true;
+        } else if (act === "reset") {
+          return null;
+        }
+        return cur;
+      });
+      renderAll();
+    }
+
+    // ---------------- Exports ----------------
+    const EXPORT_HEADERS = [
+      "row_id", "file name", "img link", "canonical_url", "is_dedup_alias",
+      "url_category", "width", "height", "detected_by",
+      "has_woman", "woman_score", "child_girl_score", "person_label", "woman_source",
+      "has_chinese", "has_hanzi", "has_korean", "cjk_scripts",
+      "chinese_char_count", "hanzi_char_count", "korean_char_count",
+      "chinese_text", "korean_text", "chinese_source",
+      "cleaned_jsdelivr_url", "status", "error",
+      "manual_reviewed", "manual_edited"
+    ];
+
+    function serializeRow(r) {
+      return {
+        row_id: r.row_id,
+        "file name": r.file_name,
+        "img link": r.img_link,
+        canonical_url: r.canonical_url,
+        is_dedup_alias: r.is_dedup_alias,
+        url_category: r.url_category,
+        width: r.width,
+        height: r.height,
+        detected_by: r.detected_by,
+        has_woman: effWoman(r),
+        woman_score: r.woman_score,
+        child_girl_score: r.child_girl_score,
+        person_label: r.person_label,
+        woman_source: r.woman_source,
+        has_chinese: effChinese(r),
+        has_hanzi: r.has_hanzi,
+        has_korean: r.has_korean,
+        cjk_scripts: r.cjk_scripts,
+        chinese_char_count: r.chinese_char_count,
+        hanzi_char_count: r.hanzi_char_count,
+        korean_char_count: r.korean_char_count,
+        chinese_text: r.chinese_text,
+        korean_text: r.korean_text,
+        chinese_source: r.chinese_source,
+        cleaned_jsdelivr_url: r.cleaned_jsdelivr_url,
+        status: r.status,
+        error: r.error,
+        manual_reviewed: isReviewed(r) ? "true" : "false",
+        manual_edited: isEdited(r) ? "true" : "false",
+      };
+    }
+
+    function runExport(kind) {
+      if (kind === "backup_json") {
+        const payload = {
+          version: 1,
+          dataset: state.datasetName,
+          row_count: state.rows.length,
+          exported_at: new Date().toISOString(),
+          highThr: state.highThr,
+          maybeThr: state.maybeThr,
+          overrides: state.overrides,
+        };
+        downloadText("image_review_progress.json", JSON.stringify(payload, null, 2), "application/json;charset=utf-8");
+        showToast("Progress JSON সেভ হয়েছে");
+        return;
+      }
+      if (kind === "by_file") {
+        const summary = buildFileSummary().map(x => ({
+          "file name": x.file,
+          total_links: x.total,
+          woman_confirmed: x.woman,
+          woman_maybe: x.maybe,
+          child_girl: x.girl,
+          chinese_or_korean: x.cjk,
+          korean_detected: x.ko,
+          both_woman_and_chinese: x.both,
+          flagged_any: x.flagged,
+          clean: x.clean,
+          skipped_icons: x.skipped,
+          errors: x.err,
+        }));
+        const hdrs = Object.keys(summary[0] || { "file name": "" });
+        downloadText("by_html_file_summary.csv", toCSV(hdrs, summary));
+        showToast("HTML ফাইল সামারি CSV ডাউনলোড হয়েছে");
+        return;
+      }
+
+      const nameMap = {
+        all: "final_all_rows.csv",
+        current: `filtered_${state.activeTab}.csv`,
+        woman: "only_woman_links.csv",
+        maybe: "maybe_woman_links.csv",
+        child_girl: "child_girl_links.csv",
+        chinese: "only_chinese_links.csv",
+        korean: "only_korean_links.csv",
+        both: "both_woman_and_chinese.csv",
+        flagged: "flagged_any_links.csv",
+        clean: "clean_links.csv",
+        errors: "errors.csv",
+      };
+      const rows = kind === "current"
+        ? state.filtered
+        : state.rows.filter(r => matchesTab(r, kind));
+      downloadText(nameMap[kind] || "export.csv", toCSV(EXPORT_HEADERS, rows.map(serializeRow)));
+      showToast(`${nameMap[kind]} (${rows.length.toLocaleString()} রো) ডাউনলোড হয়েছে`);
+    }
+
+    // ---------------- Events ----------------
+    function handleCsvFiles(files) {
+      if (!files || !files.length) return;
+      readFileAsText(files[0], (txt, name) => {
+        normalizeLoadedRows(parseCSV(txt), name);
+      });
+    }
+
+    $("csvFileInput").addEventListener("change", e => { handleCsvFiles(e.target.files); e.target.value = ""; });
+    $("csvFileInput2").addEventListener("change", e => { handleCsvFiles(e.target.files); e.target.value = ""; });
+    $("extraCsvInput").addEventListener("change", e => {
+      for (const f of Array.from(e.target.files || [])) {
+        readFileAsText(f, (txt, name) => mergeExtraCSV(parseCSV(txt), name));
+      }
+      e.target.value = "";
+    });
+    $("jsonImportInput").addEventListener("change", e => {
+      const f = e.target.files && e.target.files[0];
+      if (!f) return;
+      readFileAsText(f, txt => {
+        try {
+          const p = JSON.parse(txt);
+          if (p && p.overrides && typeof p.overrides === "object") {
+            state.overrides = p.overrides;
+            if (typeof p.highThr === "number") { state.highThr = p.highThr; $("highThrSlider").value = p.highThr; $("highThrVal").textContent = p.highThr.toFixed(2); }
+            if (typeof p.maybeThr === "number") { state.maybeThr = p.maybeThr; $("maybeThrSlider").value = p.maybeThr; $("maybeThrVal").textContent = p.maybeThr.toFixed(2); }
+            saveOverrides();
+            renderAll();
+            showToast(`Progress রিস্টোর হয়েছে (${Object.keys(state.overrides).length} রো)`);
+          }
+        } catch {
+          showToast("অবৈধ JSON ফাইল");
+        }
+      });
+      e.target.value = "";
+      $("exportMenu").classList.remove("open");
+    });
+
+    // Drag & drop anywhere
+    ["dragenter", "dragover"].forEach(ev => {
+      document.addEventListener(ev, e => {
+        e.preventDefault();
+        $("dropzone").classList.add("dragover");
+      });
+    });
+    ["dragleave", "drop"].forEach(ev => {
+      document.addEventListener(ev, e => {
+        e.preventDefault();
+        if (ev === "drop") {
+          $("dropzone").classList.remove("dragover");
+          if (e.dataTransfer && e.dataTransfer.files.length) handleCsvFiles(e.dataTransfer.files);
+        }
+      });
+    });
+
+    // Stats & Tabs click
+    $("statsGrid").addEventListener("click", e => {
+      const card = e.target.closest("[data-jump]");
+      if (!card) return;
+      state.activeTab = card.dataset.jump;
+      state.viewMode = "gallery";
+      state.page = 1;
+      renderAll();
+    });
+    $("tabsBar").addEventListener("click", e => {
+      const btn = e.target.closest("[data-tab]");
+      if (!btn) return;
+      state.activeTab = btn.dataset.tab;
+      state.viewMode = "gallery";
+      state.page = 1;
+      renderAll();
+    });
+
+    // Filters
+    let searchTimer = null;
+    $("searchInput").addEventListener("input", e => {
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(() => {
+        state.search = e.target.value;
+        state.page = 1;
+        renderAll();
+      }, 150);
+    });
+    $("sortSelect").addEventListener("change", e => { state.sort = e.target.value; state.page = 1; renderAll(); });
+    $("scriptSelect").addEventListener("change", e => { state.script = e.target.value; state.page = 1; renderAll(); });
+    $("minCharsSelect").addEventListener("change", e => { state.minChars = Number(e.target.value) || 0; state.page = 1; renderAll(); });
+    $("perPageSelect").addEventListener("change", e => { state.perPage = Number(e.target.value) || 80; state.page = 1; renderAll(); });
+    $("zoomSelect").addEventListener("change", e => {
+      const root = document.documentElement.style;
+      if (e.target.value === "sm") { root.setProperty("--card-min", "180px"); root.setProperty("--thumb-h", "150px"); }
+      else if (e.target.value === "lg") { root.setProperty("--card-min", "320px"); root.setProperty("--thumb-h", "290px"); }
+      else { root.setProperty("--card-min", "235px"); root.setProperty("--thumb-h", "210px"); }
+    });
+    $("highThrSlider").addEventListener("input", e => {
+      state.highThr = parseFloat(e.target.value);
+      if (state.maybeThr > state.highThr) {
+        state.maybeThr = state.highThr;
+        $("maybeThrSlider").value = state.maybeThr;
+        $("maybeThrVal").textContent = state.maybeThr.toFixed(2);
+      }
+      $("highThrVal").textContent = state.highThr.toFixed(2);
+      renderAll();
+    });
+    $("maybeThrSlider").addEventListener("input", e => {
+      state.maybeThr = parseFloat(e.target.value);
+      if (state.maybeThr > state.highThr) {
+        state.highThr = state.maybeThr;
+        $("highThrSlider").value = state.highThr;
+        $("highThrVal").textContent = state.highThr.toFixed(2);
+      }
+      $("maybeThrVal").textContent = state.maybeThr.toFixed(2);
+      renderAll();
+    });
+    $("syncAliasChk").addEventListener("change", e => { state.syncAlias = e.target.checked; });
+    $("showCleanedChk").addEventListener("change", e => { state.showCleaned = e.target.checked; renderGallery(); });
+    $("clearFilterBtn").addEventListener("click", () => {
+      state.search = "";
+      state.script = "all";
+      state.minChars = 0;
+      state.highThr = 0.55;
+      state.maybeThr = 0.30;
+      state.page = 1;
+      $("searchInput").value = "";
+      $("scriptSelect").value = "all";
+      $("minCharsSelect").value = "0";
+      $("highThrSlider").value = "0.55";
+      $("maybeThrSlider").value = "0.30";
+      $("highThrVal").textContent = "0.55";
+      $("maybeThrVal").textContent = "0.30";
+      renderAll();
+    });
+
+    // Pagination events
+    [$("pagerTop"), $("pagerBottom")].forEach(p => {
+      p.addEventListener("click", e => {
+        const b = e.target.closest("[data-page]");
+        if (!b || b.disabled) return;
+        state.page = Number(b.dataset.page);
+        renderGallery();
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      });
+      p.addEventListener("change", e => {
+        if (e.target.classList.contains("page-jump")) {
+          state.page = Math.max(1, Number(e.target.value) || 1);
+          renderGallery();
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        }
+      });
+    });
+
+    // Card grid events
+    $("cardGrid").addEventListener("click", e => {
+      const chk = e.target.closest("[data-sel]");
+      if (chk) {
+        e.stopPropagation();
+        const id = Number(chk.dataset.sel);
+        if (chk.checked) state.selected.add(id);
+        else state.selected.delete(id);
+        const card = chk.closest(".card");
+        if (card) card.classList.toggle("is-selected", chk.checked);
+        $("selCountLbl").textContent = `${state.selected.size} সিলেক্টেড`;
+        return;
+      }
+      const actBtn = e.target.closest("[data-act]");
+      if (actBtn) {
+        toggleRowAction(Number(actBtn.dataset.id), actBtn.dataset.act);
+        return;
+      }
+      const copyBtn = e.target.closest("[data-copy]");
+      if (copyBtn) {
+        navigator.clipboard?.writeText(copyBtn.dataset.copy).then(() => showToast("লিংক কপি হয়েছে"));
+        return;
+      }
+      const ffBtn = e.target.closest("[data-filter-file]");
+      if (ffBtn) {
+        state.search = ffBtn.dataset.filterFile;
+        state.activeTab = "all";
+        state.viewMode = "gallery";
+        state.page = 1;
+        $("searchInput").value = state.search;
+        renderAll();
+        return;
+      }
+      const thumb = e.target.closest("[data-open-lb]");
+      if (thumb) {
+        openLightbox(Number(thumb.dataset.openLb));
+      }
+    });
+
+    // File table events
+    $("fileSection").addEventListener("click", e => {
+      const th = e.target.closest("th[data-fsort]");
+      if (th) {
+        const k = th.dataset.fsort;
+        if (state.fileSort === k) state.fileSortAsc = !state.fileSortAsc;
+        else { state.fileSort = k; state.fileSortAsc = k === "file"; }
+        renderFileTable();
+        return;
+      }
+      const btn = e.target.closest("[data-filter-file]");
+      if (btn) {
+        state.search = btn.dataset.filterFile;
+        state.activeTab = "all";
+        state.viewMode = "gallery";
+        state.page = 1;
+        $("searchInput").value = state.search;
+        renderAll();
+      }
+    });
+
+    // Bulk bar
+    $("selectPageBtn").addEventListener("click", () => {
+      const start = (state.page - 1) * state.perPage;
+      const slice = state.filtered.slice(start, start + state.perPage);
+      slice.forEach(r => state.selected.add(r.row_id));
+      renderGallery();
+    });
+    $("clearSelBtn").addEventListener("click", () => {
+      state.selected.clear();
+      renderGallery();
+    });
+    $("bulkBar").addEventListener("click", e => {
+      const b = e.target.closest("[data-bulk]");
+      if (!b) return;
+      if (!state.selected.size) { showToast("আগে অন্তত ১টি ছবি সিলেক্ট করুন"); return; }
+      const ids = Array.from(state.selected);
+      const kind = b.dataset.bulk;
+      applyOverride(ids, cur => {
+        if (kind === "woman") { cur.has_woman = "true"; cur.reviewed = true; cur.edited = true; }
+        else if (kind === "maybe") { cur.has_woman = "maybe"; cur.reviewed = true; cur.edited = true; }
+        else if (kind === "child_girl") { cur.has_woman = "child_girl"; cur.reviewed = true; cur.edited = true; }
+        else if (kind === "no_woman") { cur.has_woman = "false"; cur.reviewed = true; cur.edited = true; }
+        else if (kind === "cjk_on") { cur.has_chinese = "true"; cur.reviewed = true; cur.edited = true; }
+        else if (kind === "cjk_off") { cur.has_chinese = "false"; cur.reviewed = true; cur.edited = true; }
+        else if (kind === "clean_ok") { cur.has_woman = "false"; cur.has_chinese = "false"; cur.reviewed = true; cur.edited = true; }
+        else if (kind === "mark_reviewed") { cur.reviewed = true; }
+        else if (kind === "reset_ai") { return null; }
+        return cur;
+      });
+      state.selected.clear();
+      renderAll();
+      showToast(`${ids.length}টি লিংক আপডেট হয়েছে`);
+    });
+    $("clearAllEditsBtn").addEventListener("click", () => {
+      if (!Object.keys(state.overrides).length) { showToast("কোনো সেভ করা এডিট নেই"); return; }
+      if (!confirm("সব ম্যানুয়াল কারেকশন মুছে AI ডিফল্টে ফিরবেন?")) return;
+      state.overrides = {};
+      saveOverrides();
+      renderAll();
+      showToast("সব এডিট মুছে ফেলা হয়েছে");
+    });
+
+    // Export dropdown
+    $("exportBtn").addEventListener("click", e => {
+      e.stopPropagation();
+      $("exportMenu").classList.toggle("open");
+    });
+    $("exportMenu").addEventListener("click", e => {
+      const item = e.target.closest("[data-export]");
+      if (!item) return;
+      runExport(item.dataset.export);
+      $("exportMenu").classList.remove("open");
+    });
+    document.addEventListener("click", () => $("exportMenu").classList.remove("open"));
+
+    // View mode & theme
+    $("viewModeBtn").addEventListener("click", () => {
+      state.viewMode = state.viewMode === "gallery" ? "files" : "gallery";
+      renderAll();
+    });
+    const savedTheme = localStorage.getItem("img_review_theme") || "light";
+    if (savedTheme === "dark") { document.documentElement.dataset.theme = "dark"; $("themeBtn").textContent = "☀️"; }
+    $("themeBtn").addEventListener("click", () => {
+      const dark = document.documentElement.dataset.theme === "dark";
+      document.documentElement.dataset.theme = dark ? "light" : "dark";
+      $("themeBtn").textContent = dark ? "🌙" : "☀️";
+      localStorage.setItem("img_review_theme", dark ? "light" : "dark");
+    });
+
+    // Lightbox buttons & keyboard shortcuts
+    function lbCurrentRow() { return state.filtered[state.lbIndex] || null; }
+    function lbStep(delta) {
+      if (!state.filtered.length) return;
+      state.lbIndex = Math.max(0, Math.min(state.filtered.length - 1, state.lbIndex + delta));
+      renderLightbox();
+    }
+    $("lbClose").addEventListener("click", closeLightbox);
+    $("lightbox").addEventListener("click", e => { if (e.target === $("lightbox")) closeLightbox(); });
+    $("lbPrev").addEventListener("click", () => lbStep(-1));
+    $("lbNext").addEventListener("click", () => lbStep(1));
+    $("lbBtnWoman").addEventListener("click", () => { const r = lbCurrentRow(); if (r) toggleRowAction(r.row_id, "woman"); });
+    $("lbBtnMaybe").addEventListener("click", () => { const r = lbCurrentRow(); if (r) toggleRowAction(r.row_id, "maybe"); });
+    $("lbBtnGirl").addEventListener("click", () => { const r = lbCurrentRow(); if (r) toggleRowAction(r.row_id, "girl"); });
+    $("lbBtnCjk").addEventListener("click", () => { const r = lbCurrentRow(); if (r) toggleRowAction(r.row_id, "cjk"); });
+    $("lbBtnOk").addEventListener("click", () => { const r = lbCurrentRow(); if (r) toggleRowAction(r.row_id, "ok"); });
+    $("lbBtnReset").addEventListener("click", () => { const r = lbCurrentRow(); if (r) toggleRowAction(r.row_id, "reset"); });
+    $("lbBtnRevNext").addEventListener("click", () => {
+      const r = lbCurrentRow();
+      if (!r) return;
+      const prevId = r.row_id;
+      toggleRowAction(r.row_id, "reviewed");
+      // If item stayed in current filter, advance; if it exited (e.g. unreviewed tab), stay at same index
+      if (state.filtered[state.lbIndex] && state.filtered[state.lbIndex].row_id === prevId) {
+        lbStep(1);
+      }
+    });
+    $("lbCopyUrl").addEventListener("click", () => {
+      const r = lbCurrentRow();
+      if (r) navigator.clipboard?.writeText(r.img_link).then(() => showToast("লিংক কপি হয়েছে"));
+    });
+    $("lbFilterFile").addEventListener("click", () => {
+      const r = lbCurrentRow();
+      if (!r) return;
+      closeLightbox();
+      state.search = r.file_name;
+      state.activeTab = "all";
+      state.viewMode = "gallery";
+      state.page = 1;
+      $("searchInput").value = state.search;
+      renderAll();
+    });
+
+    document.addEventListener("keydown", e => {
+      if (!$("lightbox").classList.contains("open")) return;
+      if (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA") return;
+      const k = e.key.toLowerCase();
+      if (e.key === "Escape") closeLightbox();
+      else if (e.key === "ArrowLeft") { e.preventDefault(); lbStep(-1); }
+      else if (e.key === "ArrowRight") { e.preventDefault(); lbStep(1); }
+      else if (k === "w") $("lbBtnWoman").click();
+      else if (k === "m") $("lbBtnMaybe").click();
+      else if (k === "g") $("lbBtnGirl").click();
+      else if (k === "c") $("lbBtnCjk").click();
+      else if (k === "o") $("lbBtnOk").click();
+      else if (k === "r") $("lbBtnRevNext").click();
+    });
+  })();
+  </script>
+</body>
+</html>
