@@ -1,0 +1,2686 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="referrer" content="no-referrer">
+<title>পণ্য কমপ্লায়েন্স ও ফ্যাক্টরি ছবি অডিট ওয়ার্কবেঞ্চ (Offline)</title>
+<style>
+  :root {
+    --bg: #0f141c;
+    --surface: #171e29;
+    --surface-2: #1f2937;
+    --surface-3: #283548;
+    --border: #304056;
+    --text: #e9eff7;
+    --muted: #98a7bc;
+    --accent: #3b82f6;
+    --accent-2: #60a5fa;
+    --green: #10b981;
+    --green-bg: rgba(16, 185, 129, 0.16);
+    --amber: #f59e0b;
+    --amber-bg: rgba(245, 158, 11, 0.16);
+    --red: #ef4444;
+    --red-bg: rgba(239, 68, 68, 0.17);
+    --purple: #a855f7;
+    --purple-bg: rgba(168, 85, 247, 0.16);
+    --cyan: #06b6d4;
+    --cyan-bg: rgba(6, 182, 212, 0.16);
+    --radius: 10px;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans Bengali", "Hind Siliguri", Roboto, sans-serif;
+    font-size: 14px; line-height: 1.45;
+  }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  a { color: var(--accent-2); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+
+  /* Header */
+  header.topbar {
+    position: sticky; top: 0; z-index: 40;
+    background: rgba(15, 20, 28, 0.96);
+    backdrop-filter: blur(8px);
+    border-bottom: 1px solid var(--border);
+    padding: 10px 16px;
+    display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+  }
+  .brand {
+    display: flex; flex-direction: column; margin-right: auto;
+  }
+  .brand h1 {
+    margin: 0; font-size: 16px; font-weight: 700; display: flex; align-items: center; gap: 8px;
+  }
+  .brand small { color: var(--muted); font-size: 11.5px; }
+
+  .btn {
+    background: var(--surface-2); border: 1px solid var(--border);
+    color: var(--text); padding: 6px 11px; border-radius: 7px;
+    font-size: 12.5px; font-weight: 600; display: inline-flex; align-items: center; gap: 5px;
+    transition: background .12s, border-color .12s, transform .06s;
+    white-space: nowrap;
+  }
+  .btn:hover { background: var(--surface-3); border-color: #4b617f; }
+  .btn:active { transform: translateY(1px); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn.primary:hover { background: #2563eb; }
+  .btn.green { background: var(--green-bg); border-color: rgba(16,185,129,.5); color: #6ee7b7; }
+  .btn.green:hover, .btn.green.active { background: var(--green); color: #052e16; border-color: var(--green); }
+  .btn.amber { background: var(--amber-bg); border-color: rgba(245,158,11,.5); color: #fcd34d; }
+  .btn.amber:hover, .btn.amber.active { background: var(--amber); color: #1c1000; border-color: var(--amber); }
+  .btn.red { background: var(--red-bg); border-color: rgba(239,68,68,.55); color: #fca5a5; }
+  .btn.red:hover, .btn.red.active { background: var(--red); color: #fff; border-color: var(--red); }
+  .btn.purple { background: var(--purple-bg); border-color: rgba(168,85,247,.5); color: #d8b4fe; }
+  .btn.purple:hover, .btn.purple.active { background: var(--purple); color: #fff; border-color: var(--purple); }
+  .btn.sm { padding: 4px 8px; font-size: 11.5px; border-radius: 6px; }
+  .btn.xs { padding: 2px 6px; font-size: 11px; border-radius: 5px; }
+
+  /* Export dropdown */
+  .dropdown { position: relative; display: inline-block; }
+  .dropdown-menu {
+    display: none; position: absolute; right: 0; top: calc(100% + 6px);
+    min-width: 295px; background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); box-shadow: 0 14px 36px rgba(0,0,0,.55);
+    padding: 6px; z-index: 60;
+  }
+  .dropdown.open .dropdown-menu { display: block; }
+  .dropdown-item {
+    width: 100%; text-align: left; background: transparent; border: none;
+    padding: 8px 10px; border-radius: 6px; display: flex; flex-direction: column; gap: 1px;
+    color: var(--text); font-size: 12.5px; font-weight: 600;
+  }
+  .dropdown-item:hover { background: var(--surface-2); }
+  .dropdown-item span { font-size: 11px; color: var(--muted); font-weight: 400; }
+  .dropdown-sep { height: 1px; background: var(--border); margin: 5px 4px; }
+
+  /* Mode switcher */
+  .mode-bar {
+    background: var(--surface); border-bottom: 1px solid var(--border);
+    padding: 8px 16px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+  }
+  .mode-btn {
+    background: transparent; border: 1px solid var(--border);
+    padding: 7px 14px; border-radius: 999px; font-size: 13px; font-weight: 700;
+    color: var(--muted); display: inline-flex; align-items: center; gap: 7px;
+  }
+  .mode-btn:hover { color: var(--text); background: var(--surface-2); }
+  .mode-btn.active {
+    background: var(--accent); border-color: var(--accent); color: #fff;
+  }
+  .mode-btn .cnt {
+    background: rgba(0,0,0,.28); padding: 1px 7px; border-radius: 999px; font-size: 11px;
+  }
+  .stats-inline {
+    margin-left: auto; display: flex; flex-wrap: wrap; gap: 10px; font-size: 12px; color: var(--muted);
+  }
+  .stats-inline b { color: var(--text); }
+
+  /* Dropzone / Landing */
+  .landing {
+    max-width: 820px; margin: 38px auto; padding: 28px;
+    background: var(--surface); border: 2px dashed var(--border);
+    border-radius: 14px; text-align: center;
+  }
+  .landing.dragover { border-color: var(--accent); background: rgba(59,130,246,.08); }
+  .landing h2 { margin: 0 0 8px; font-size: 20px; }
+  .landing p { color: var(--muted); margin: 6px 0 18px; }
+  .file-chips {
+    display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 16px;
+  }
+  .file-chip {
+    background: var(--surface-2); border: 1px solid var(--border);
+    border-radius: 8px; padding: 7px 11px; font-size: 12px; text-align: left;
+  }
+  .file-chip b { display: block; color: var(--accent-2); font-family: ui-monospace, monospace; font-size: 11.5px; }
+  .file-chip span { color: var(--muted); font-size: 11px; }
+
+  /* Main content */
+  main { padding: 12px 16px 40px; }
+  .hidden { display: none !important; }
+
+  /* Sub-tabs */
+  .tabs {
+    display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px;
+  }
+  .tab {
+    background: var(--surface); border: 1px solid var(--border);
+    color: var(--muted); padding: 5px 10px; border-radius: 8px;
+    font-size: 12px; font-weight: 600; display: inline-flex; align-items: center; gap: 5px;
+  }
+  .tab:hover { background: var(--surface-2); color: var(--text); }
+  .tab.active {
+    background: var(--surface-3); border-color: var(--accent); color: #fff;
+  }
+  .tab .badge {
+    background: rgba(255,255,255,.1); padding: 0 6px; border-radius: 999px; font-size: 11px;
+  }
+  .tab.active .badge { background: var(--accent); color: #fff; }
+  .tab.danger .badge { background: rgba(239,68,68,.28); color: #fca5a5; }
+  .tab.warn .badge { background: rgba(245,158,11,.25); color: #fcd34d; }
+  .tab.ok .badge { background: rgba(16,185,129,.25); color: #6ee7b7; }
+
+  /* Toolbar */
+  .toolbar {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 9px 12px; margin-bottom: 10px;
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+  }
+  .toolbar input[type="search"], .toolbar select {
+    background: var(--bg); border: 1px solid var(--border);
+    border-radius: 6px; padding: 5px 9px; font-size: 12.5px;
+  }
+  .toolbar input[type="search"] { min-width: 210px; flex: 1 1 210px; max-width: 340px; }
+  .slider-grp {
+    display: inline-flex; align-items: center; gap: 5px;
+    background: var(--bg); border: 1px solid var(--border);
+    border-radius: 6px; padding: 3px 8px; font-size: 11.5px; color: var(--muted);
+  }
+  .slider-grp input[type="range"] { width: 78px; accent-color: var(--accent); }
+  .slider-grp b { color: var(--text); font-family: ui-monospace, monospace; min-width: 30px; }
+
+  .bulkbar {
+    background: #142136; border: 1px solid #2b4c7e;
+    border-radius: var(--radius); padding: 7px 12px; margin-bottom: 10px;
+    display: flex; flex-wrap: wrap; align-items: center; gap: 7px; font-size: 12px;
+  }
+  .bulkbar .spacer { margin-left: auto; }
+
+  /* Product Grid */
+  .prod-grid {
+    display: grid; gap: 12px;
+    grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+  }
+  .prod-grid.compact {
+    grid-template-columns: repeat(auto-fill, minmax(225px, 1fr));
+    gap: 8px;
+  }
+  .pcard {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); overflow: hidden;
+    display: flex; flex-direction: column;
+    transition: border-color .12s;
+  }
+  .pcard.selected { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+  .pcard.dec-exclude_product { border-left: 4px solid var(--red); }
+  .pcard.dec-exclude_variants_only { border-left: 4px solid var(--amber); }
+  .pcard.dec-maybe_review { border-left: 4px solid var(--purple); }
+  .pcard.dec-keep, .pcard.dec-clean { border-left: 4px solid var(--green); }
+  .pcard.pinned { outline: 2px dashed var(--amber); outline-offset: -2px; }
+
+  .pcard-head {
+    padding: 7px 10px; background: var(--surface-2);
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; gap: 6px; font-size: 11.5px;
+  }
+  .pcard-head input[type="checkbox"] { width: 15px; height: 15px; accent-color: var(--accent); }
+  .oid { font-family: ui-monospace, monospace; color: var(--muted); font-size: 11px; }
+  .cat-pill {
+    background: rgba(59,130,246,.16); color: #93c5fd;
+    padding: 1px 6px; border-radius: 5px; font-size: 10.5px; font-weight: 600;
+    max-width: 135px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .rem-pill {
+    margin-left: auto; padding: 1px 6px; border-radius: 5px;
+    font-size: 10.5px; font-weight: 700; font-family: ui-monospace, monospace;
+  }
+  .rem-pill.ok { background: var(--green-bg); color: #6ee7b7; }
+  .rem-pill.low { background: var(--amber-bg); color: #fcd34d; }
+  .rem-pill.zero { background: var(--red-bg); color: #fca5a5; }
+
+  .thumb-strip {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px;
+    padding: 6px; background: #0c1016; cursor: pointer;
+  }
+  .prod-grid.compact .thumb-strip {
+    grid-template-columns: repeat(3, 1fr); padding: 4px;
+  }
+  .thumb-box {
+    position: relative; aspect-ratio: 1 / 1; background: #131922;
+    border-radius: 5px; overflow: hidden; border: 1px solid #243041;
+  }
+  .thumb-box img {
+    width: 100%; height: 100%; object-fit: cover; display: block;
+  }
+  .thumb-box.is-flagged { border: 2px solid var(--red); }
+  .thumb-box.is-excl { opacity: .35; filter: grayscale(.8); border: 2px dashed var(--amber); }
+  .thumb-box .tmark {
+    position: absolute; bottom: 2px; left: 2px;
+    background: rgba(0,0,0,.78); color: #fff; font-size: 9.5px;
+    padding: 0 4px; border-radius: 3px; font-weight: 700;
+  }
+  .thumb-more {
+    position: absolute; inset: 0; background: rgba(0,0,0,.62);
+    color: #fff; font-weight: 800; font-size: 14px;
+    display: flex; align-items: center; justify-content: center;
+  }
+
+  .pcard-body {
+    padding: 8px 10px; display: flex; flex-direction: column; gap: 5px; flex: 1;
+  }
+  .prod-grid.compact .pcard-body { padding: 6px 8px; gap: 4px; }
+  .ptitle {
+    font-size: 12.5px; font-weight: 700; line-height: 1.3;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  }
+  .prod-grid.compact .ptitle { font-size: 11.5px; -webkit-line-clamp: 2; }
+  .ptitle-zh {
+    font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .prod-grid.compact .ptitle-zh, .prod-grid.compact .reasons-txt, .prod-grid.compact .var-preview { display: none; }
+
+  .tag-row { display: flex; flex-wrap: wrap; gap: 4px; }
+  .tag {
+    font-size: 10.5px; font-weight: 700; padding: 1px 6px; border-radius: 5px;
+    display: inline-flex; align-items: center; gap: 3px;
+  }
+  .tag.hi { background: var(--red-bg); color: #fca5a5; border: 1px solid rgba(239,68,68,.35); }
+  .tag.mb { background: var(--amber-bg); color: #fcd34d; border: 1px solid rgba(245,158,11,.35); }
+  .tag.fac { background: var(--cyan-bg); color: #67e8f9; border: 1px solid rgba(6,182,212,.35); }
+  .tag.edu { background: var(--green-bg); color: #6ee7b7; border: 1px solid rgba(16,185,129,.35); }
+  .tag.rev { background: var(--purple-bg); color: #d8b4fe; border: 1px solid rgba(168,85,247,.35); }
+  .tag.muted { background: var(--surface-2); color: var(--muted); border: 1px solid var(--border); }
+
+  .reasons-txt {
+    font-size: 11px; color: #b7c4d6; background: #111722;
+    border-radius: 5px; padding: 4px 6px; border: 1px solid #233044;
+    word-break: break-word; max-height: 52px; overflow: auto;
+  }
+  .var-preview {
+    font-size: 11px; color: #fcd34d;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .pcard-actions {
+    padding: 7px 8px; background: #121822; border-top: 1px solid var(--border);
+    display: flex; flex-wrap: wrap; gap: 4px;
+  }
+  .pcard-actions .btn { flex: 1 1 auto; justify-content: center; }
+
+  /* Image Grid (Mode 2) */
+  .img-grid {
+    display: grid; gap: 10px;
+    grid-template-columns: repeat(auto-fill, minmax(215px, 1fr));
+  }
+  .icard {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); overflow: hidden;
+    display: flex; flex-direction: column;
+  }
+  .icard.selected { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+  .icard.st-exclude_factory { border-top: 3px solid var(--cyan); }
+  .icard.st-exclude_compliance { border-top: 3px solid var(--red); }
+  .icard.st-exclude_review { border-top: 3px solid var(--purple); }
+  .icard.st-keep { border-top: 3px solid var(--green); }
+  .icard.pinned { outline: 2px dashed var(--amber); outline-offset: -2px; }
+
+  .icard-imgwrap {
+    position: relative; aspect-ratio: 1 / 1; background: #0c1016; cursor: zoom-in;
+    overflow: hidden;
+  }
+  .icard-imgwrap img { width: 100%; height: 100%; object-fit: contain; display: block; }
+  .icard-chk {
+    position: absolute; top: 6px; left: 6px; z-index: 2;
+    width: 18px; height: 18px; accent-color: var(--accent); cursor: pointer;
+  }
+  .icard-id {
+    position: absolute; top: 6px; right: 6px;
+    background: rgba(0,0,0,.78); color: #e2e8f0;
+    font-family: ui-monospace, monospace; font-size: 10px; padding: 1px 5px; border-radius: 4px;
+  }
+  .icard-score {
+    position: absolute; bottom: 5px; left: 5px;
+    background: rgba(0,0,0,.8); color: #fcd34d;
+    font-family: ui-monospace, monospace; font-size: 10px; padding: 1px 5px; border-radius: 4px;
+  }
+  .icard-body {
+    padding: 6px 8px; display: flex; flex-direction: column; gap: 4px; flex: 1; font-size: 11px;
+  }
+  .icard-fn {
+    color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .icard-actions {
+    padding: 5px 6px; background: #121822; border-top: 1px solid var(--border);
+    display: flex; gap: 3px;
+  }
+  .icard-actions .btn { flex: 1; justify-content: center; padding: 3px 4px; font-size: 10.5px; }
+
+  /* Pagination */
+  .pager {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: center;
+    gap: 8px; margin-top: 16px; color: var(--muted); font-size: 12.5px;
+  }
+
+  /* Empty table (Mode 3) */
+  .table-wrap {
+    overflow: auto; background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius);
+  }
+  table.audit-tbl {
+    width: 100%; border-collapse: collapse; font-size: 12px;
+  }
+  table.audit-tbl th, table.audit-tbl td {
+    padding: 8px 10px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: middle;
+  }
+  table.audit-tbl th {
+    background: var(--surface-2); font-weight: 700; position: sticky; top: 0; white-space: nowrap;
+  }
+  table.audit-tbl tr:hover td { background: rgba(255,255,255,.025); }
+  .mini-thumbs { display: flex; gap: 4px; flex-wrap: wrap; }
+  .mini-thumbs img {
+    width: 38px; height: 38px; object-fit: cover; border-radius: 4px;
+    border: 1px solid var(--border); cursor: pointer;
+  }
+
+  /* Modal (Rule #3 Product Variant & Image Picker) */
+  .modal-backdrop {
+    position: fixed; inset: 0; z-index: 90;
+    background: rgba(4, 7, 12, 0.82); backdrop-filter: blur(4px);
+    display: flex; align-items: center; justify-content: center; padding: 14px;
+  }
+  .modal {
+    width: min(1160px, 98vw); max-height: 92vh;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px; display: flex; flex-direction: column; overflow: hidden;
+    box-shadow: 0 24px 64px rgba(0,0,0,.7);
+  }
+  .modal-head {
+    padding: 11px 16px; background: var(--surface-2); border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  }
+  .modal-head h3 { margin: 0; font-size: 15px; flex: 1 1 280px; }
+  .modal-body {
+    padding: 14px 16px; overflow-y: auto; flex: 1;
+    display: flex; flex-direction: column; gap: 14px;
+  }
+  .modal-foot {
+    padding: 10px 16px; background: var(--surface-2); border-top: 1px solid var(--border);
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+  }
+  .safety-banner {
+    padding: 8px 12px; border-radius: 8px; font-size: 12.5px; font-weight: 600;
+    display: flex; flex-wrap: wrap; gap: 12px; align-items: center;
+  }
+  .safety-banner.ok { background: var(--green-bg); border: 1px solid rgba(16,185,129,.45); color: #a7f3d0; }
+  .safety-banner.warn { background: var(--amber-bg); border: 1px solid rgba(245,158,11,.5); color: #fde68a; }
+  .safety-banner.danger { background: var(--red-bg); border: 1px solid rgba(239,68,68,.6); color: #fecaca; }
+
+  .section-box {
+    background: #121822; border: 1px solid var(--border); border-radius: 9px; padding: 10px 12px;
+  }
+  .section-title {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+    margin: 0 0 8px; font-size: 13px; font-weight: 700;
+  }
+  .vchip-wrap { display: flex; flex-wrap: wrap; gap: 6px; max-height: 180px; overflow-y: auto; }
+  .vchip {
+    background: var(--surface-2); border: 1px solid var(--border);
+    border-radius: 7px; padding: 4px 9px; font-size: 12px;
+    display: inline-flex; align-items: center; gap: 5px; transition: .1s;
+  }
+  .vchip:hover { border-color: var(--accent-2); }
+  .vchip.ai-hit { border-color: rgba(245,158,11,.65); background: rgba(245,158,11,.1); }
+  .vchip.excluded {
+    background: var(--red-bg); border-color: var(--red); color: #fecaca;
+    text-decoration: line-through;
+  }
+  .mimg-grid {
+    display: grid; gap: 8px;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  }
+  .mimg-card {
+    background: var(--surface); border: 2px solid var(--border);
+    border-radius: 8px; overflow: hidden; display: flex; flex-direction: column;
+    font-size: 10.5px; cursor: pointer; position: relative;
+  }
+  .mimg-card.ai-flag { border-color: rgba(245,158,11,.75); }
+  .mimg-card.is-woman { border-color: rgba(168,85,247,.75); opacity: .7; }
+  .mimg-card.excluded {
+    border-color: var(--red); background: rgba(239,68,68,.12);
+  }
+  .mimg-card.excluded img { opacity: .35; filter: grayscale(.85); }
+  .mimg-card img {
+    width: 100%; aspect-ratio: 1 / 1; object-fit: contain; background: #090d12; display: block;
+  }
+  .mimg-card .mbadge {
+    position: absolute; top: 4px; left: 4px;
+    background: rgba(0,0,0,.82); color: #fff; padding: 1px 5px; border-radius: 4px; font-weight: 700;
+  }
+  .mimg-card.excluded .mbadge { background: var(--red); }
+  .mimg-info { padding: 4px 6px; display: flex; flex-direction: column; gap: 2px; }
+  .mimg-zoom {
+    position: absolute; top: 4px; right: 4px;
+    background: rgba(0,0,0,.78); border: 1px solid #475569; color: #fff;
+    border-radius: 4px; padding: 1px 5px; font-size: 10px;
+  }
+
+  /* Lightbox */
+  .lb-backdrop {
+    position: fixed; inset: 0; z-index: 110;
+    background: rgba(0,0,0,.92); display: flex; flex-direction: column;
+  }
+  .lb-top {
+    padding: 10px 16px; display: flex; align-items: center; gap: 10px;
+    background: rgba(15,20,28,.9); border-bottom: 1px solid var(--border); font-size: 12.5px;
+  }
+  .lb-stage {
+    flex: 1; display: flex; align-items: center; justify-content: center;
+    padding: 12px; overflow: auto; position: relative;
+  }
+  .lb-stage img {
+    max-width: 94vw; max-height: 74vh; object-fit: contain; border-radius: 6px;
+    box-shadow: 0 10px 40px rgba(0,0,0,.8);
+  }
+  .lb-nav {
+    position: fixed; top: 50%; transform: translateY(-50%);
+    background: rgba(23,30,41,.85); border: 1px solid var(--border);
+    color: #fff; font-size: 22px; width: 42px; height: 56px; border-radius: 8px;
+  }
+  .lb-nav.prev { left: 12px; }
+  .lb-nav.next { right: 12px; }
+  .lb-bottom {
+    padding: 10px 16px; background: rgba(15,20,28,.95); border-top: 1px solid var(--border);
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px;
+  }
+
+  /* Toast */
+  .toast {
+    position: fixed; bottom: 18px; right: 18px; z-index: 150;
+    background: #1e293b; border: 1px solid var(--accent); color: #fff;
+    padding: 9px 14px; border-radius: 8px; font-size: 12.5px; font-weight: 600;
+    box-shadow: 0 12px 30px rgba(0,0,0,.55);
+    opacity: 0; pointer-events: none; transition: opacity .18s;
+  }
+  .toast.show { opacity: 1; }
+
+  @media (max-width: 680px) {
+    .prod-grid { grid-template-columns: 1fr; }
+    .img-grid { grid-template-columns: repeat(2, 1fr); }
+    .stats-inline { margin-left: 0; }
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <h1>🛡️ পণ্য কমপ্লায়েন্স ও ফ্যাক্টরি ছবি অডিট <small id="datasetLabel" style="font-weight:400">(Offline)</small></h1>
+    <small>নিয়ম ৩: আংশিক ভ্যারিয়েন্ট ফ্ল্যাগড হলে শুধু ওই ছবি+ভ্যারিয়েন্ট বাদ, পণ্য থাকবে • অপশন ক: ফ্যাক্টরি ছবি নন-ডেস্ট্রাক্টিভ রিভিউ</small>
+  </div>
+
+  <input type="file" id="csvInput" accept=".csv,.json" multiple class="hidden">
+  <button class="btn primary" id="loadFilesBtn">📂 CSV / ব্যাকআপ লোড</button>
+
+  <div class="dropdown" id="exportDropdown">
+    <button class="btn green" id="exportMenuBtn" disabled>⬇️ এক্সপোর্ট ▾</button>
+    <div class="dropdown-menu">
+      <button class="dropdown-item" data-export="product_decisions">
+        📦 চূড়ান্ত পণ্য সিদ্ধান্ত (সব পণ্য)
+        <span>audit_product_decisions.csv — সিদ্ধান্ত, বাদ দেয়া ভ্যারিয়েন্ট, ছবি ও নোট</span>
+      </button>
+      <button class="dropdown-item" data-export="partial_variants">
+        ✂️ শুধু আংশিক ভ্যারিয়েন্ট/ছবি বাদ (নিয়ম ৩)
+        <span>partial_variant_exclusions.csv — পণ্য থাকবে, নির্দিষ্ট ভ্যারিয়েন্ট/ছবি বাদ</span>
+      </button>
+      <button class="dropdown-item" data-export="excluded_products">
+        🚫 পুরোপুরি বাদ দেয়া পণ্য
+        <span>excluded_products.csv — শুধু exclude_product তালিকা</span>
+      </button>
+      <div class="dropdown-sep"></div>
+      <button class="dropdown-item" data-export="excluded_images">
+        🏭 বাদ দেয়া সব ছবি (ফ্যাক্টরি / রিভিউ / কমপ্লায়েন্স)
+        <span>excluded_images_links.csv — কারণ, DOM সেকশন ও SKU লেবেলসহ</span>
+      </button>
+      <button class="dropdown-item" data-export="clean_kept_images">
+        ✨ পরিষ্কার রাখা ছবির তালিকা (unique format)
+        <span>clean_kept_image_links.csv — মহিলা/ফ্যাক্টরি/বাদ দেয়া পণ্য ছাড়া</span>
+      </button>
+      <button class="dropdown-item" data-export="empty_live">
+        ⚠️ লাইভ ফাঁকা-পণ্য সেফটি রিপোর্ট
+        <span>empty_products_live.csv — products.csv + unique_image_links.csv</span>
+      </button>
+      <div class="dropdown-sep"></div>
+      <button class="dropdown-item" data-export="json_backup">
+        💾 JSON ব্যাকআপ সেভ করুন
+        <span>audit_decisions_backup.json — পরে যেকোনো সময় রিস্টোরযোগ্য</span>
+      </button>
+      <button class="dropdown-item" id="clearStorageBtn" style="color:#fca5a5">
+        🧹 সেভ করা সব ম্যানুয়াল সিদ্ধান্ত মুছুন
+        <span>localStorage রিসেট (CSV মূল মান অপরিবর্তিত)</span>
+      </button>
+    </div>
+  </div>
+</header>
+
+<nav class="mode-bar hidden" id="modeBar">
+  <button class="mode-btn active" data-mode="products">📦 পণ্য অডিট <span class="cnt" id="cntModeProd">0</span></button>
+  <button class="mode-btn" data-mode="images">🏭 ফ্যাক্টরি ও ছবি রিভিউ <span class="cnt" id="cntModeImg">0</span></button>
+  <button class="mode-btn" data-mode="empty">⚠️ ফাঁকা-পণ্য সেফটি <span class="cnt" id="cntModeEmpty">0</span></button>
+  <div class="stats-inline" id="topStats"></div>
+</nav>
+
+<section class="landing" id="landing">
+  <h2>📂 অডিট রিপোর্ট CSV লোড করুন</h2>
+  <p>GitHub Actions-এর <code>product-audit-results.zip</code> আনজিপ করে একসাথে বা আলাদা করে ফাইল ড্র্যাগ-এন্ড-ড্রপ করুন।<br>কোনো ইন্টারনেট সার্ভার লাগবে না (শুধু 1688 ছবি ব্রাউজার সরাসরি <code>no-referrer</code>-এ দেখাবে)।</p>
+  <button class="btn primary" id="landingPickBtn" style="padding:10px 20px;font-size:14px">📂 ফাইল সিলেক্ট করুন (একাধিক সাপোর্টেড)</button>
+  <div class="file-chips">
+    <div class="file-chip">
+      <b>image_audit_report.csv *</b>
+      <span>মূল ৮,৮৭৭ ছবির রিপোর্ট (এটি একাই লোড করলেও পুরো টুল চলবে!)</span>
+    </div>
+    <div class="file-chip">
+      <b>product_compliance_summary.csv</b>
+      <span>ঐচ্ছিক — ৯৫৮ পণ্যের পূর্ণ ভ্যারিয়েন্ট ও সারসংক্ষেপ</span>
+    </div>
+    <div class="file-chip">
+      <b>empty_products_audit.csv</b>
+      <span>ঐচ্ছিক — লাইভ data/products.csv (৭টি ফাঁকা) ও ব্যাকআপ লিংক</span>
+    </div>
+    <div class="file-chip">
+      <b>audit_decisions_backup.json / CSV</b>
+      <span>ঐচ্ছিক — আগে সেভ করা আপনার সিদ্ধান্ত রিস্টোর</span>
+    </div>
+  </div>
+</section>
+
+<main id="appMain" class="hidden">
+  <!-- ==================== MODE 1: PRODUCTS ==================== -->
+  <section id="secProducts">
+    <div class="tabs" id="prodTabs"></div>
+
+    <div class="toolbar">
+      <input type="search" id="pSearch" placeholder="🔍 পণ্যের নাম (EN/ZH), offerId, ফাইল বা কারণ খুঁজুন...">
+      <select id="pCatFilter"><option value="">সব ক্যাটাগরি</option></select>
+      <select id="pSort">
+        <option value="risk">সর্ট: ঝুঁকি বেশি আগে</option>
+        <option value="score">সর্ট: সর্বোচ্চ ভিজ্যুয়াল স্কোর</option>
+        <option value="rem_asc">সর্ট: কম বাকি ছবি আগে</option>
+        <option value="factory">সর্ট: বেশি ফ্যাক্টরি ছবি আগে</option>
+        <option value="title">সর্ট: নাম A→Z</option>
+      </select>
+      <select id="pPageSize">
+        <option value="24">২৪ / পাতা</option>
+        <option value="48" selected>৪৮ / পাতা</option>
+        <option value="96">৯৬ / পাতা</option>
+        <option value="250">২৫০ / পাতা</option>
+      </select>
+      <label class="slider-grp" title="আন-এডিটেড পণ্যের High ভিজ্যুয়াল থ্রেশহোল্ড (আপনার ম্যানুয়াল সিদ্ধান্ত পাল্টাবে না)">
+        High ≥ <input type="range" id="slCompHi" min="0.30" max="0.90" step="0.02" value="0.60">
+        <b id="valCompHi">0.60</b>
+      </label>
+      <label class="slider-grp" title="আন-এডিটেড পণ্যের Maybe ভিজ্যুয়াল থ্রেশহোল্ড">
+        Maybe ≥ <input type="range" id="slCompMb" min="0.20" max="0.80" step="0.02" value="0.42">
+        <b id="valCompMb">0.42</b>
+      </label>
+      <label class="btn sm" style="user-select:none">
+        <input type="checkbox" id="pCompactChk"> 🔲 কম্প্যাক্ট গ্রিড
+      </label>
+    </div>
+
+    <div class="bulkbar">
+      <button class="btn sm" id="pSelPageBtn">☑️ এই পাতা সিলেক্ট</button>
+      <button class="btn sm" id="pClearSelBtn">✖ সিলেকশন বাতিল</button>
+      <span id="pSelCount" style="color:var(--muted)">০ সিলেক্টেড</span>
+      <button class="btn sm green" id="pBulkKeepBtn">✅ রাখুন</button>
+      <button class="btn sm red" id="pBulkExclBtn">🚫 পুরো পণ্য বাদ</button>
+      <button class="btn sm purple" id="pBulkMaybeBtn">🤔 সন্দেহজনক</button>
+      <button class="btn sm" id="pBulkResetBtn">↩️ Auto রিসেট</button>
+      <button class="btn sm amber hidden spacer" id="pFlushPinBtn">🔄 নতুন করে ফিল্টার (0 পিনড)</button>
+    </div>
+
+    <div class="prod-grid" id="prodGrid"></div>
+    <div class="pager" id="prodPager"></div>
+  </section>
+
+  <!-- ==================== MODE 2: IMAGES (Option ক) ==================== -->
+  <section id="secImages" class="hidden">
+    <div class="tabs" id="imgTabs"></div>
+
+    <div class="toolbar">
+      <input type="search" id="iSearch" placeholder="🔍 ফাইল নাম, URL, offerId, OCR টেক্সট, SKU ভ্যারিয়েন্ট...">
+      <select id="iRoleFilter">
+        <option value="">সব DOM সেকশন</option>
+        <option value="factory_section">factory_section</option>
+        <option value="review">review</option>
+        <option value="detail_bottom">detail_bottom</option>
+        <option value="detail_mid">detail_mid</option>
+        <option value="detail_top">detail_top</option>
+        <option value="variant">variant</option>
+        <option value="gallery">gallery</option>
+        <option value="unknown">unknown</option>
+      </select>
+      <select id="iSort">
+        <option value="fac_desc">সর্ট: ফ্যাক্টরি স্কোর ↓</option>
+        <option value="rep_desc">সর্ট: রিপিট সংখ্যা ↓</option>
+        <option value="comp_desc">সর্ট: কমপ্লায়েন্স স্কোর ↓</option>
+        <option value="row_asc">সর্ট: রো # ↑</option>
+      </select>
+      <select id="iPageSize">
+        <option value="40">৪০ / পাতা</option>
+        <option value="80" selected>৮০ / পাতা</option>
+        <option value="160">১৬০ / পাতা</option>
+      </select>
+      <label class="slider-grp" title="আন-এডিটেড ছবির ফ্যাক্টরি থ্রেশহোল্ড (অপশন ক)">
+        Factory ≥ <input type="range" id="slFacThr" min="0.30" max="0.90" step="0.02" value="0.58">
+        <b id="valFacThr">0.58</b>
+      </label>
+    </div>
+
+    <div class="bulkbar">
+      <button class="btn sm" id="iSelPageBtn">☑️ এই পাতা সিলেক্ট</button>
+      <button class="btn sm" id="iClearSelBtn">✖ বাতিল</button>
+      <span id="iSelCount" style="color:var(--muted)">০ সিলেক্টেড</span>
+      <button class="btn sm amber" id="iBulkFacBtn">🏭 ফ্যাক্টরি বাদ</button>
+      <button class="btn sm red" id="iBulkCompBtn">🚨 কমপ্লায়েন্স বাদ</button>
+      <button class="btn sm green" id="iBulkKeepBtn">✅ পণ্যের ছবি (রাখুন)</button>
+      <button class="btn sm" id="iBulkResetBtn">↩️ রিসেট</button>
+      <button class="btn sm red" id="iExclAllTabBtn" title="বর্তমান ট্যাবের সব ফিল্টার্ড ছবি এক ক্লিকে বাদ মার্ক করুন (আগে কনফার্ম করবে)">⚡ এই ট্যাবের সব বাদ</button>
+      <button class="btn sm amber hidden spacer" id="iFlushPinBtn">🔄 নতুন করে ফিল্টার (0 পিনড)</button>
+    </div>
+
+    <div class="img-grid" id="imgGrid"></div>
+    <div class="pager" id="imgPager"></div>
+  </section>
+
+  <!-- ==================== MODE 3: EMPTY-PRODUCT SAFETY ==================== -->
+  <section id="secEmpty" class="hidden">
+    <div class="toolbar">
+      <button class="btn sm primary" data-efilter="all" id="efAll">সব ঝুঁকিপূর্ণ</button>
+      <button class="btn sm red" data-efilter="EMPTY_0" id="efZero">🚨 ০ ছবি বাকি (EMPTY_0)</button>
+      <button class="btn sm amber" data-efilter="LOW_1" id="efOne">⚠️ মাত্র ১ ছবি (LOW_1)</button>
+      <button class="btn sm" data-efilter="products_csv" id="efLive">🛒 data/products.csv (রিড-অনলি)</button>
+      <button class="btn sm" data-efilter="unique_csv" id="efUnique">📄 unique_image_links.csv (লাইভ)</button>
+      <span style="margin-left:auto;color:var(--muted);font-size:12px" id="emptyNote"></span>
+    </div>
+    <div class="table-wrap">
+      <table class="audit-tbl">
+        <thead>
+          <tr>
+            <th>সোর্স</th>
+            <th>ঝুঁকি</th>
+            <th>SKU / Offer ID</th>
+            <th>পণ্য / HTML ফাইল</th>
+            <th>ক্যাটাগরি</th>
+            <th>মোট</th>
+            <th>মহিলা বাদে</th>
+            <th>ফ্যাক্টরি বাদে</th>
+            <th>সব বাদে বাকি</th>
+            <th>ব্যাকআপ ছবি ও নোট</th>
+            <th>অ্যাকশন</th>
+          </tr>
+        </thead>
+        <tbody id="emptyTbody"></tbody>
+      </table>
+    </div>
+  </section>
+</main>
+
+<!-- ==================== RULE #3 MODAL ==================== -->
+<div class="modal-backdrop hidden" id="prodModal">
+  <div class="modal" role="dialog" aria-modal="true">
+    <div class="modal-head">
+      <h3 id="pmTitle">পণ্য বিস্তারিত</h3>
+      <span id="pmMeta" style="font-size:12px;color:var(--muted)"></span>
+      <button class="btn sm" id="pmPrevBtn" title="আগের পণ্য (←)">◀ আগে</button>
+      <button class="btn sm" id="pmNextBtn" title="পরের পণ্য (→)">পরে ▶</button>
+      <button class="btn sm red" id="pmCloseBtn" title="বন্ধ (Esc)">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="safety-banner ok" id="pmSafety"></div>
+      <div id="pmReasonsBox" style="font-size:12px;color:#cbd5e1"></div>
+
+      <div class="section-box">
+        <div class="section-title">
+          <span>✂️ ধাপ ১: বাদ দেওয়ার ভ্যারিয়েন্ট সিলেক্ট করুন (নিয়ম ৩ — পণ্য থাকবে)</span>
+          <button class="btn xs amber" id="pmSelAiVarBtn">⚡ AI সাজেস্টেড</button>
+          <button class="btn xs" id="pmClearVarBtn">সব পরিষ্কার</button>
+          <span id="pmVarCount" style="margin-left:auto;font-size:11.5px;color:var(--muted)"></span>
+        </div>
+        <div class="vchip-wrap" id="pmVarChips"></div>
+        <div style="margin-top:8px;display:flex;gap:6px">
+          <input type="text" id="pmCustomVarInput" placeholder="কাস্টম ভ্যারিয়েন্টের নাম যোগ করুন (যদি তালিকায় না থাকে)..." style="flex:1;background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:4px 8px;font-size:12px">
+          <button class="btn xs" id="pmAddVarBtn">➕ যোগ</button>
+        </div>
+      </div>
+
+      <div class="section-box">
+        <div class="section-title">
+          <span>🖼️ ধাপ ২: বাদ দেওয়ার ছবি ক্লিক করে টগল করুন</span>
+          <button class="btn xs amber" id="pmSelAiImgBtn">⚡ AI ফ্ল্যাগড ছবি</button>
+          <button class="btn xs" id="pmSelFacImgBtn">🏭 ফ্যাক্টরি/রিভিউ ছবি</button>
+          <button class="btn xs" id="pmClearImgBtn">সব পরিষ্কার</button>
+          <span id="pmImgCount" style="margin-left:auto;font-size:11.5px;color:var(--muted)"></span>
+        </div>
+        <div class="mimg-grid" id="pmImgGrid"></div>
+      </div>
+
+      <div style="display:flex;gap:8px;align-items:center">
+        <label style="font-size:12px;color:var(--muted);white-space:nowrap">📝 নোট:</label>
+        <input type="text" id="pmNoteInput" placeholder="যেমন: শুধু ডাইনোসর ভ্যারিয়েন্ট বাদ, গাড়িগুলো ঠিক আছে..." style="flex:1;background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:6px 10px;font-size:12.5px">
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn green" id="pmDecKeep">✅ সব রাখুন (পণ্য পরিষ্কার)</button>
+      <button class="btn amber" id="pmDecPartial">✂️ শুধু সিলেক্টেড ভ্যারিয়েন্ট ও ছবি বাদ (পণ্য থাকবে)</button>
+      <button class="btn red" id="pmDecExcl">🚫 পুরো পণ্য বাদ</button>
+      <button class="btn purple" id="pmDecMaybe">🤔 পরে দেখব</button>
+      <button class="btn" id="pmDecReset" style="margin-left:auto">↩️ Auto রিসেট</button>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== LIGHTBOX ==================== -->
+<div class="lb-backdrop hidden" id="lightbox">
+  <div class="lb-top">
+    <b id="lbCounter">1 / 1</b>
+    <span id="lbTitle" style="color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1"></span>
+    <a id="lbOpenOrig" href="#" target="_blank" rel="noopener noreferrer" class="btn xs">↗ মূল ছবি</a>
+    <button class="btn xs" id="lbOpenProdBtn">📦 পণ্য খুলুন (P)</button>
+    <button class="btn xs red" id="lbCloseBtn">✕ বন্ধ (Esc)</button>
+  </div>
+  <div class="lb-stage">
+    <button class="lb-nav prev" id="lbPrevBtn">‹</button>
+    <img id="lbImg" referrerpolicy="no-referrer" alt="preview">
+    <button class="lb-nav next" id="lbNextBtn">›</button>
+  </div>
+  <div class="lb-bottom">
+    <div id="lbTags" class="tag-row" style="justify-content:center;width:100%;margin-bottom:4px"></div>
+    <button class="btn sm amber" id="lbBtnFac">🏭 ফ্যাক্টরি বাদ (X)</button>
+    <button class="btn sm red" id="lbBtnComp">🚨 কমপ্লায়েন্স বাদ (C)</button>
+    <button class="btn sm green" id="lbBtnKeep">✅ পণ্যের ছবি রাখুন (K)</button>
+    <button class="btn sm" id="lbBtnReset">↩️ রিসেট (R)</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function () {
+  "use strict";
+
+  const STORAGE_KEY = "njimkoylo_product_audit_v1";
+  const CAT_LABELS = {
+    animal_creature: "🐾 প্রাণী",
+    face_on_object: "👁️ চোখ-মুখ/একচোখা",
+    statue_doll: "🗿 মূর্তি/পুতুল",
+    human_print_product: "🧑 মানুষ/তারকা প্রিন্ট",
+    cards_gambling: "🃏 কার্ড/জুয়া",
+  };
+  const ALL_CATS = Object.keys(CAT_LABELS);
+
+  const state = {
+    images: [],              // parsed image_audit_report.csv rows
+    imgById: new Map(),      // row_id -> img obj
+    imgByCanon: new Map(),   // canonical_url -> [img obj]
+    products: [],            // aggregated 958 product objects
+    prodByFile: new Map(),   // file name -> prod obj
+    summaryCsvMap: new Map(),// optional product_compliance_summary.csv by file name
+    liveEmptyRows: [],       // data/products.csv rows from empty_products_audit.csv
+    loadedFiles: [],
+
+    // User overrides (persisted in localStorage)
+    // prodOv[fileName] = { decision: 'keep'|'exclude_variants_only'|'exclude_product'|'maybe_review', excludedVariants: [...], excludedUrls: [...], note: '' }
+    prodOv: {},
+    // imgOv[rowId] = 'keep' | 'exclude_factory' | 'exclude_review' | 'exclude_compliance'
+    imgOv: {},
+
+    // Live non-destructive sliders (never mutate manual overrides!)
+    slCompHi: 0.60,
+    slCompMb: 0.42,
+    slFacThr: 0.58,
+
+    // UI state
+    mode: "products",
+    pTab: "flagged_all",
+    pSearch: "",
+    pCat: "",
+    pSort: "risk",
+    pPage: 1,
+    pPageSize: 48,
+    pCompact: false,
+    pSelected: new Set(),
+    pPinned: new Set(),
+
+    iTab: "factory_high",
+    iSearch: "",
+    iRole: "",
+    iSort: "fac_desc",
+    iPage: 1,
+    iPageSize: 80,
+    iSelected: new Set(),
+    iPinned: new Set(),
+
+    eFilter: "all",
+
+    // Modal state
+    modalFile: null,
+    modalProdList: [],
+    modalDraftVars: new Set(),
+    modalDraftUrls: new Set(),
+    modalCustomVars: [],
+
+    // Lightbox state
+    lbList: [],
+    lbIdx: -1,
+  };
+
+  // ---------- Utilities ----------
+  const $ = (id) => document.getElementById(id);
+  function esc(s) {
+    return String(s == null ? "" : s)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+  function num(v, d = 0) {
+    const n = parseFloat(v);
+    return Number.isFinite(n) ? n : d;
+  }
+  function inum(v, d = 0) {
+    const n = parseInt(v, 10);
+    return Number.isFinite(n) ? n : d;
+  }
+  function splitList(str, sep) {
+    if (!str) return [];
+    return String(str).split(sep).map((s) => s.trim()).filter(Boolean);
+  }
+  function safeUrl(u) {
+    const s = String(u || "").trim();
+    if (!s) return "";
+    if (s.startsWith("//")) return "https:" + s;
+    if (/^https?:\/\//i.test(s)) return s;
+    return "";
+  }
+  let toastTimer = null;
+  function showToast(msg) {
+    const el = $("toast");
+    el.textContent = msg;
+    el.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove("show"), 2600);
+  }
+
+  // RFC-4180 CSV parser (handles BOM, quoted newlines, escaped quotes)
+  function parseCSV(text) {
+    if (!text) return [];
+    if (text.charCodeAt(0) === 0xfeff) text = text.slice(1);
+    const rows = [];
+    let row = [];
+    let cur = "";
+    let inQ = false;
+    const n = text.length;
+    for (let i = 0; i < n; i++) {
+      const ch = text[i];
+      if (inQ) {
+        if (ch === '"') {
+          if (i + 1 < n && text[i + 1] === '"') {
+            cur += '"';
+            i++;
+          } else {
+            inQ = false;
+          }
+        } else {
+          cur += ch;
+        }
+      } else {
+        if (ch === '"') {
+          inQ = true;
+        } else if (ch === ",") {
+          row.push(cur);
+          cur = "";
+        } else if (ch === "\r") {
+          if (i + 1 < n && text[i + 1] === "\n") i++;
+          row.push(cur);
+          rows.push(row);
+          row = [];
+          cur = "";
+        } else if (ch === "\n") {
+          row.push(cur);
+          rows.push(row);
+          row = [];
+          cur = "";
+        } else {
+          cur += ch;
+        }
+      }
+    }
+    if (cur.length > 0 || row.length > 0) {
+      row.push(cur);
+      rows.push(row);
+    }
+    if (rows.length < 2) return [];
+    const header = rows[0].map((h) => h.trim());
+    const out = [];
+    for (let r = 1; r < rows.length; r++) {
+      const vals = rows[r];
+      if (vals.length === 1 && vals[0].trim() === "") continue;
+      const obj = {};
+      for (let c = 0; c < header.length; c++) {
+        obj[header[c]] = c < vals.length ? vals[c] : "";
+      }
+      out.push(obj);
+    }
+    return out;
+  }
+
+  function toCSV(headers, rows) {
+    const q = (v) => {
+      const s = String(v == null ? "" : v);
+      if (/[",\r\n]/.test(s)) return '"' + s.replace(/"/g, '""') + '"';
+      return s;
+    };
+    const lines = [headers.map(q).join(",")];
+    for (const r of rows) lines.push(headers.map((h) => q(r[h])).join(","));
+    return "\uFEFF" + lines.join("\r\n");
+  }
+
+  function downloadFile(filename, content, mime = "text/csv;charset=utf-8") {
+    const blob = new Blob([content], { type: mime });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => {
+      URL.revokeObjectURL(url);
+      a.remove();
+    }, 300);
+  }
+
+  // ---------- Persistence ----------
+  function saveStorage() {
+    try {
+      const payload = {
+        v: 1,
+        prodOv: state.prodOv,
+        imgOv: state.imgOv,
+        slCompHi: state.slCompHi,
+        slCompMb: state.slCompMb,
+        slFacThr: state.slFacThr,
+        savedAt: new Date().toISOString(),
+      };
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+    } catch (e) {
+      console.warn("localStorage save failed:", e);
+    }
+  }
+
+  function loadStorage() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return;
+      const d = JSON.parse(raw);
+      if (d && typeof d === "object") {
+        if (d.prodOv && typeof d.prodOv === "object") state.prodOv = d.prodOv;
+        if (d.imgOv && typeof d.imgOv === "object") state.imgOv = d.imgOv;
+        if (Number.isFinite(d.slCompHi)) state.slCompHi = d.slCompHi;
+        if (Number.isFinite(d.slCompMb)) state.slCompMb = d.slCompMb;
+        if (Number.isFinite(d.slFacThr)) state.slFacThr = d.slFacThr;
+      }
+    } catch (e) {
+      console.warn("localStorage load failed:", e);
+    }
+  }
+
+  // ---------- Effective classification helpers (live slider aware, never mutate overrides) ----------
+  function getEffFactoryTier(img) {
+    const base = img.factory_tier || "product_photo";
+    if (base === "ui_icon" || base === "review_thumb") return base;
+    if (img.audit_status === "ok" && img.factory_score > 0) {
+      if (img.factory_score >= state.slFacThr) {
+        // Require corroboration OR strong score for factory_high
+        if (
+          base === "factory_high" ||
+          img.factory_score >= state.slFacThr + 0.14 ||
+          img.dom_role === "factory_section" ||
+          img.url_type === "cbucrm" ||
+          img.url_type === "ciroom" ||
+          img.offer_repeat_count >= 3
+        ) return "factory_high";
+        return "factory_maybe";
+      }
+      if (img.factory_score >= Math.max(0.32, state.slFacThr - 0.14)) {
+        return base === "factory_high" ? "factory_high" : "factory_maybe";
+      }
+    }
+    return base;
+  }
+
+  function getEffImgComp(img) {
+    const hi = new Set(img._baseCompHi);
+    const mb = new Set(img._baseCompMb);
+    if (img.audit_status === "ok" && img.factory_tier !== "ui_icon") {
+      const scMap = {
+        animal_creature: img.animal_score,
+        face_on_object: img.face_object_score,
+        statue_doll: img.statue_doll_score,
+        human_print_product: img.human_print_score,
+        cards_gambling: img.cards_gambling_score,
+      };
+      for (const k of ALL_CATS) {
+        const sc = scMap[k] || 0;
+        if (sc >= state.slCompHi) {
+          hi.add(k);
+          mb.delete(k);
+        } else if (sc >= state.slCompMb) {
+          if (!hi.has(k)) mb.add(k);
+        } else {
+          // Only drop visual-only flags (keep sku_kw / ocr_kw / yolo reasons)
+          const r = img.compliance_reasons || "";
+          const hasNonSiglip = r.includes(k + "[sku_kw:") || r.includes(k + "[ocr_kw:") || r.includes(k + "[yolo:");
+          if (!hasNonSiglip && sc > 0) {
+            hi.delete(k);
+            mb.delete(k);
+          }
+        }
+      }
+    }
+    return { hi: Array.from(hi), mb: Array.from(mb) };
+  }
+
+  function isImgExcludedLive(img) {
+    const ov = state.imgOv[img.row_id];
+    if (ov === "keep") return { excluded: false, reason: "" };
+    if (ov) return { excluded: true, reason: ov };
+    // Also check if parent product explicitly excluded this URL via Rule #3 modal
+    const pov = state.prodOv[img.file_name];
+    if (pov && Array.isArray(pov.excludedUrls) && pov.excludedUrls.includes(img.canonical_url)) {
+      return { excluded: true, reason: "exclude_compliance" };
+    }
+    if (pov && pov.decision === "exclude_product") {
+      return { excluded: true, reason: "exclude_product" };
+    }
+    return { excluded: false, reason: "" };
+  }
+
+  function getEffProduct(prod) {
+    const ov = state.prodOv[prod.file_name];
+    const hi = new Set(prod._textTitleFlags);
+    const mb = new Set();
+    for (const k of prod._textVarFlags) hi.add(k);
+
+    let facHi = 0, facMb = 0, revCnt = 0, iconCnt = 0, womanCnt = 0;
+    let imgFlagHi = 0, imgFlagMb = 0;
+    let exclLive = 0, remAfterWoman = 0, remAfterFac = 0, remLiveClean = 0;
+    const autoExclUrls = new Set();
+
+    for (const img of prod.images) {
+      const isW = img.has_woman === "true";
+      if (isW) womanCnt++;
+      const ft = getEffFactoryTier(img);
+      if (ft === "factory_high") facHi++;
+      else if (ft === "factory_maybe") facMb++;
+      else if (ft === "review_thumb") revCnt++;
+      else if (ft === "ui_icon") iconCnt++;
+
+      const ic = getEffImgComp(img);
+      if (ic.hi.length) {
+        imgFlagHi++;
+        ic.hi.forEach((k) => hi.add(k));
+        autoExclUrls.add(img.canonical_url);
+      } else if (ic.mb.length) {
+        imgFlagMb++;
+        ic.mb.forEach((k) => { if (!hi.has(k)) mb.add(k); });
+      }
+
+      if (!isW) remAfterWoman++;
+      const isFacDrop = ft === "factory_high" || ft === "review_thumb" || ft === "ui_icon";
+      if (!isW && !isFacDrop) remAfterFac++;
+
+      const ex = isImgExcludedLive(img);
+      const isManualEx = ex.excluded && ex.reason !== "exclude_product";
+      if (isManualEx) exclLive++;
+      if (!isW && !isManualEx && state.imgOv[img.row_id] !== "exclude_factory" && ft !== "ui_icon") {
+        // Count remaining clean images respecting Option ক (factory is only subtracted if explicitly excluded in imgOv!)
+        remLiveClean++;
+      }
+    }
+
+    // Include summary flags if product_compliance_summary.csv had spec hits
+    for (const k of prod._summaryFlagsMb) {
+      if (!hi.has(k)) mb.add(k);
+    }
+
+    // Compute auto suggested action
+    let autoAction = "clean";
+    const hiArr = Array.from(hi);
+    const mbArr = Array.from(mb);
+    if (prod._summaryAction && prod.maxVisScore === 0) {
+      autoAction = prod._summaryAction;
+    } else if (hiArr.length > 0) {
+      if (prod.is_edu_card && hiArr.length === 1 && hiArr[0] === "cards_gambling") {
+        autoAction = "maybe_review";
+      } else if (prod._textTitleFlags.length > 0) {
+        autoAction = "exclude_product";
+      } else if (prod.total_links > 0 && imgFlagHi >= Math.max(1, Math.ceil(prod.total_links * 0.6))) {
+        autoAction = "exclude_product";
+      } else {
+        autoAction = "exclude_variants_only";
+      }
+    } else if (mbArr.length > 0) {
+      autoAction = "maybe_review";
+    }
+
+    const decision = ov && ov.decision ? ov.decision : autoAction;
+    const manual = Boolean(ov && ov.decision);
+    const excludedVariants = ov && Array.isArray(ov.excludedVariants)
+      ? ov.excludedVariants
+      : prod._autoExclVars;
+    const excludedUrls = ov && Array.isArray(ov.excludedUrls)
+      ? ov.excludedUrls
+      : Array.from(autoExclUrls);
+
+    return {
+      decision,
+      autoAction,
+      manual,
+      flagsHi: hiArr,
+      flagsMb: mbArr,
+      facHi, facMb, revCnt, iconCnt, womanCnt,
+      imgFlagHi, imgFlagMb,
+      remAfterWoman,
+      remAfterFac,
+      remAfterAll: Math.max(0, prod.total_links - womanCnt - facHi - revCnt - iconCnt - imgFlagHi),
+      remLiveClean: decision === "exclude_product" ? 0 : remLiveClean,
+      exclLive,
+      excludedVariants,
+      excludedUrls,
+      note: (ov && ov.note) || "",
+    };
+  }
+
+  // ---------- Build aggregated product list ----------
+  function rebuildProducts() {
+    const byFile = new Map();
+    for (const img of state.images) {
+      let arr = byFile.get(img.file_name);
+      if (!arr) { arr = []; byFile.set(img.file_name, arr); }
+      arr.push(img);
+    }
+    state.products = [];
+    state.prodByFile.clear();
+    const cats = new Set();
+
+    for (const [fn, imgs] of byFile.entries()) {
+      const first = imgs[0];
+      const sum = state.summaryCsvMap.get(fn) || null;
+      const allVarsSet = new Set();
+      if (sum && sum.all_variants) {
+        splitList(sum.all_variants, "||").forEach((v) => allVarsSet.add(v));
+      }
+      for (const im of imgs) {
+        if (im._product_all_variants) {
+          splitList(im._product_all_variants, "||").forEach((v) => allVarsSet.add(v));
+        }
+        if (im.sku_variant_label) {
+          splitList(im.sku_variant_label, "||").forEach((v) => allVarsSet.add(v));
+        }
+      }
+      const matchedVarsSet = new Set();
+      if (sum && sum.excluded_variants) {
+        splitList(sum.excluded_variants, "||").forEach((v) => matchedVarsSet.add(v));
+      }
+      if (first._product_matched_variants) {
+        splitList(first._product_matched_variants, "||").forEach((v) => matchedVarsSet.add(v));
+      }
+
+      const maxScores = {
+        animal_creature: 0, face_on_object: 0, statue_doll: 0, human_print_product: 0, cards_gambling: 0,
+      };
+      const reasonPieces = new Set();
+      let hasManualImgEdit = false;
+      for (const im of imgs) {
+        if (im.animal_score > maxScores.animal_creature) maxScores.animal_creature = im.animal_score;
+        if (im.face_object_score > maxScores.face_on_object) maxScores.face_on_object = im.face_object_score;
+        if (im.statue_doll_score > maxScores.statue_doll) maxScores.statue_doll = im.statue_doll_score;
+        if (im.human_print_score > maxScores.human_print_product) maxScores.human_print_product = im.human_print_score;
+        if (im.cards_gambling_score > maxScores.cards_gambling) maxScores.cards_gambling = im.cards_gambling_score;
+        if (im.compliance_reasons) reasonPieces.add(im.compliance_reasons);
+        if (im.manual_edited) hasManualImgEdit = true;
+      }
+
+      const cat = (sum && sum.category) || first.category || "অন্যান্য";
+      cats.add(cat);
+
+      // Sort thumbnails: flagged first, then gallery/variant, then clean
+      const sortedThumbs = [...imgs].sort((a, b) => {
+        const af = a._baseCompHi.length ? 0 : (a._baseCompMb.length ? 1 : (a.dom_role === "gallery" ? 2 : (a.dom_role === "variant" ? 3 : 4)));
+        const bf = b._baseCompHi.length ? 0 : (b._baseCompMb.length ? 1 : (b.dom_role === "gallery" ? 2 : (b.dom_role === "variant" ? 3 : 4)));
+        if (af !== bf) return af - bf;
+        return b.compliance_max_score - a.compliance_max_score;
+      });
+
+      const titleFlags = splitList(first._product_title_flags, ",");
+      const varFlags = splitList(first._product_variant_flags, ",");
+      const maxVis = Math.max(...Object.values(maxScores));
+
+      const prod = {
+        file_name: fn,
+        offer_id: (sum && sum.offer_id) || first.offer_id || "",
+        category: cat,
+        title_zh: (sum && sum.title_zh) || first.title_zh || fn.replace(/\.html$/i, ""),
+        title_en: (sum && sum.title_en) || first.title_en || "",
+        price_cny: (sum && sum.price_cny) || first.price_cny || "",
+        total_links: imgs.length,
+        images: imgs,
+        thumbs: sortedThumbs,
+        allVariants: Array.from(allVarsSet),
+        _autoExclVars: Array.from(matchedVarsSet),
+        _textTitleFlags: titleFlags,
+        _textVarFlags: varFlags,
+        _summaryFlagsMb: sum ? splitList(sum.flags_maybe, ",") : [],
+        _summaryAction: sum ? (sum.suggested_action || "") : "",
+        reasons: (sum && sum.reasons) || Array.from(reasonPieces).slice(0, 4).join(" | "),
+        is_edu_card: (sum && sum.is_edu_card === "true") || first.is_edu_card,
+        maxScores,
+        maxVisScore: maxVis,
+        hasManualImgEdit,
+        isToy: /খেলনা|toy|শিশু/i.test(cat),
+        _searchHay: [
+          fn,
+          (sum && sum.offer_id) || first.offer_id || "",
+          (sum && sum.title_en) || first.title_en || "",
+          (sum && sum.title_zh) || first.title_zh || "",
+          (sum && sum.reasons) || "",
+          cat,
+          Array.from(matchedVarsSet).join(" "),
+        ].join(" ").toLowerCase(),
+      };
+      state.products.push(prod);
+      state.prodByFile.set(fn, prod);
+    }
+
+    // Populate category dropdown
+    const sel = $("pCatFilter");
+    const prev = sel.value;
+    sel.innerHTML = '<option value="">সব ক্যাটাগরি (' + state.products.length + ')</option>';
+    const catCounts = new Map();
+    for (const p of state.products) catCounts.set(p.category, (catCounts.get(p.category) || 0) + 1);
+    for (const [c, cnt] of Array.from(catCounts.entries()).sort((a, b) => b[1] - a[1])) {
+      const opt = document.createElement("option");
+      opt.value = c;
+      opt.textContent = `${c} (${cnt})`;
+      sel.appendChild(opt);
+    }
+    sel.value = prev;
+  }
+
+  // ---------- Load Files (CSV / JSON) ----------
+  async function handleFiles(fileList) {
+    const files = Array.from(fileList || []);
+    if (!files.length) return;
+    let loadedImg = 0, loadedSum = 0, loadedEmpty = 0, loadedOv = 0;
+
+    for (const file of files) {
+      const text = await file.text();
+      const name = file.name.toLowerCase();
+
+      if (name.endsWith(".json")) {
+        try {
+          const d = JSON.parse(text);
+          if (d && (d.prodOv || d.imgOv)) {
+            if (d.prodOv) Object.assign(state.prodOv, d.prodOv);
+            if (d.imgOv) Object.assign(state.imgOv, d.imgOv);
+            if (Number.isFinite(d.slCompHi)) { state.slCompHi = d.slCompHi; $("slCompHi").value = d.slCompHi; $("valCompHi").textContent = d.slCompHi.toFixed(2); }
+            if (Number.isFinite(d.slCompMb)) { state.slCompMb = d.slCompMb; $("slCompMb").value = d.slCompMb; $("valCompMb").textContent = d.slCompMb.toFixed(2); }
+            if (Number.isFinite(d.slFacThr)) { state.slFacThr = d.slFacThr; $("slFacThr").value = d.slFacThr; $("valFacThr").textContent = d.slFacThr.toFixed(2); }
+            saveStorage();
+            loadedOv++;
+            continue;
+          }
+        } catch (err) {
+          showToast("JSON পার্স ব্যর্থ: " + file.name);
+          continue;
+        }
+      }
+
+      const rows = parseCSV(text);
+      if (!rows.length) continue;
+      const cols = new Set(Object.keys(rows[0]));
+
+      // 1) image_audit_report.csv (or factory_images_report.csv etc.)
+      if (cols.has("img link") && (cols.has("factory_tier") || cols.has("animal_score"))) {
+        state.images = rows.map((r, idx) => {
+          const rid = String(r.row_id || (idx + 1)).trim();
+          const fn = (r["file name"] || "").trim();
+          const canon = (r.canonical_url || r["img link"] || "").trim();
+          const img = {
+            row_id: rid,
+            file_name: fn,
+            offer_id: (r.offer_id || "").trim(),
+            category: (r.category || "").trim(),
+            title_zh: (r.title_zh || "").trim(),
+            title_en: (r.title_en || "").trim(),
+            price_cny: (r.price_cny || "").trim(),
+            img_link: safeUrl(r["img link"]) || (r["img link"] || "").trim(),
+            canonical_url: canon,
+            is_dedup_alias: r.is_dedup_alias === "true",
+            seller_id: (r.seller_id || "").trim(),
+            width: inum(r.width, 0),
+            height: inum(r.height, 0),
+            url_type: (r.url_type || "").trim(),
+            dom_role: (r.dom_role || "unknown").trim(),
+            sku_variant_label: (r.sku_variant_label || "").trim(),
+            offer_repeat_count: inum(r.offer_repeat_count, 1),
+            factory_tier: (r.factory_tier || "product_photo").trim(),
+            factory_score: num(r.factory_score, 0),
+            factory_tag: (r.factory_tag || "").trim(),
+            factory_reasons: (r.factory_reasons || "").trim(),
+            animal_score: num(r.animal_score, 0),
+            face_object_score: num(r.face_object_score, 0),
+            statue_doll_score: num(r.statue_doll_score, 0),
+            human_print_score: num(r.human_print_score, 0),
+            cards_gambling_score: num(r.cards_gambling_score, 0),
+            compliance_max_score: num(r.compliance_max_score, 0),
+            _baseCompHi: splitList(r.compliance_flags_high, ","),
+            _baseCompMb: splitList(r.compliance_flags_maybe, ","),
+            compliance_reasons: (r.compliance_reasons || "").trim(),
+            yolo_classes: (r.yolo_classes || "").trim(),
+            yunet_face_count: inum(r.yunet_face_count, 0),
+            best_visual_tag: (r.best_visual_tag || "").trim(),
+            _product_title_flags: r.product_title_flags || "",
+            _product_variant_flags: r.product_variant_flags || "",
+            _product_matched_variants: r.product_matched_variants || "",
+            _product_all_variants: r.product_all_variants || "",
+            is_edu_card: r.is_edu_card === "true",
+            has_woman: (r.has_woman || "false").trim(),
+            woman_score: num(r.woman_score, 0),
+            has_chinese: r.has_chinese === "true",
+            has_korean: r.has_korean === "true",
+            chinese_text: (r.chinese_text || "").trim(),
+            cleaned_jsdelivr_url: safeUrl(r.cleaned_jsdelivr_url),
+            manual_edited: r.manual_edited === "true",
+            audit_status: (r.audit_status || "text_only").trim(),
+            audit_error: (r.audit_error || "").trim(),
+          };
+          img._searchHay = [
+            rid, fn, img.offer_id, img.title_en, img.title_zh, img.img_link,
+            img.sku_variant_label, img.factory_reasons, img.compliance_reasons,
+            img.chinese_text, img.best_visual_tag, img.url_type, img.dom_role,
+          ].join(" ").toLowerCase();
+          return img;
+        });
+        state.imgById.clear();
+        state.imgByCanon.clear();
+        for (const im of state.images) {
+          state.imgById.set(im.row_id, im);
+          let arr = state.imgByCanon.get(im.canonical_url);
+          if (!arr) { arr = []; state.imgByCanon.set(im.canonical_url, arr); }
+          arr.push(im);
+        }
+        loadedImg = state.images.length;
+        state.loadedFiles.push(file.name);
+      }
+      // 2) product_compliance_summary.csv
+      else if (cols.has("file name") && cols.has("suggested_action")) {
+        for (const r of rows) {
+          const fn = (r["file name"] || "").trim();
+          if (fn) state.summaryCsvMap.set(fn, r);
+        }
+        loadedSum = rows.length;
+        state.loadedFiles.push(file.name);
+      }
+      // 3) empty_products_audit.csv
+      else if (cols.has("source") && cols.has("risk_level") && cols.has("remaining_after_woman")) {
+        state.liveEmptyRows = rows.filter((r) => (r.source || "").trim() === "data/products.csv");
+        loadedEmpty = rows.length;
+        state.loadedFiles.push(file.name);
+      }
+      // 4) Re-import exported audit_product_decisions.csv
+      else if (cols.has("file name") && cols.has("final_decision")) {
+        for (const r of rows) {
+          const fn = (r["file name"] || "").trim();
+          if (!fn || r.manual_override !== "true") continue;
+          state.prodOv[fn] = {
+            decision: (r.final_decision || "").trim(),
+            excludedVariants: splitList(r.excluded_variants, "||"),
+            excludedUrls: splitList(r.excluded_image_urls, "|"),
+            note: (r.note || "").trim(),
+          };
+          loadedOv++;
+        }
+        saveStorage();
+      }
+      // 5) Re-import exported excluded_images_links.csv
+      else if (cols.has("row_id") && cols.has("exclude_reason")) {
+        for (const r of rows) {
+          const rid = String(r.row_id || "").trim();
+          const reason = (r.exclude_reason || "").trim();
+          if (rid && reason) {
+            state.imgOv[rid] = reason;
+            loadedOv++;
+          }
+        }
+        saveStorage();
+      } else {
+        showToast("অজানা CSV ফরম্যাট: " + file.name);
+      }
+    }
+
+    if (state.images.length > 0) {
+      rebuildProducts();
+      $("landing").classList.add("hidden");
+      $("modeBar").classList.remove("hidden");
+      $("appMain").classList.remove("hidden");
+      $("exportMenuBtn").disabled = false;
+      $("datasetLabel").textContent = `(${state.products.length} পণ্য • ${state.images.length} ছবি)`;
+      renderAll();
+    } else if (loadedEmpty > 0) {
+      $("landing").classList.add("hidden");
+      $("modeBar").classList.remove("hidden");
+      $("appMain").classList.remove("hidden");
+      $("exportMenuBtn").disabled = false;
+      state.mode = "empty";
+      renderAll();
+    } else if (loadedSum > 0) {
+      showToast(`product_compliance_summary.csv (${loadedSum}) লোড হয়েছে — ছবি দেখতে image_audit_report.csv-ও দিন!`);
+      return;
+    }
+
+    const parts = [];
+    if (loadedImg) parts.push(`${loadedImg} ছবি`);
+    if (loadedSum) parts.push(`${loadedSum} পণ্য সামারি`);
+    if (loadedEmpty) parts.push(`${loadedEmpty} ফাঁকা-অডিট`);
+    if (loadedOv) parts.push(`${loadedOv} সিদ্ধান্ত রিস্টোর`);
+    if (parts.length) showToast("✅ লোড সম্পন্ন: " + parts.join(" • "));
+  }
+
+  // ---------- Render Mode Bar & Stats ----------
+  function renderTopBar() {
+    document.querySelectorAll(".mode-btn").forEach((b) => {
+      b.classList.toggle("active", b.dataset.mode === state.mode);
+    });
+    $("secProducts").classList.toggle("hidden", state.mode !== "products");
+    $("secImages").classList.toggle("hidden", state.mode !== "images");
+    $("secEmpty").classList.toggle("hidden", state.mode !== "empty");
+
+    let cntExProd = 0, cntPartial = 0, cntMaybe = 0, cntEdited = 0;
+    for (const p of state.products) {
+      const e = getEffProduct(p);
+      if (e.decision === "exclude_product") cntExProd++;
+      else if (e.decision === "exclude_variants_only") cntPartial++;
+      else if (e.decision === "maybe_review") cntMaybe++;
+      if (e.manual) cntEdited++;
+    }
+    let cntExImg = 0, cntFacHi = 0;
+    for (const im of state.images) {
+      const ft = getEffFactoryTier(im);
+      if (ft === "factory_high" || ft === "review_thumb") cntFacHi++;
+      const ov = state.imgOv[im.row_id];
+      if (ov && ov !== "keep") cntExImg++;
+    }
+    const emptyRows = computeLiveEmptyRows();
+    const zeroCount = emptyRows.filter((x) => x.risk_level === "EMPTY_0").length;
+
+    $("cntModeProd").textContent = state.products.length;
+    $("cntModeImg").textContent = state.images.length;
+    $("cntModeEmpty").textContent = zeroCount > 0 ? `${zeroCount} শূন্য` : emptyRows.length;
+
+    $("topStats").innerHTML =
+      `<span>🚫 বাদ: <b>${cntExProd}</b></span>` +
+      `<span>✂️ আংশিক: <b>${cntPartial}</b></span>` +
+      `<span>🤔 সন্দেহ: <b>${cntMaybe}</b></span>` +
+      `<span>🏭 ফ্যাক্টরি/রিভিউ: <b>${cntFacHi}</b></span>` +
+      `<span>✏️ এডিট: <b>${cntEdited}</b> পণ্য / <b>${cntExImg}</b> ছবি বাদ</span>`;
+  }
+
+  // ---------- MODE 1: PRODUCTS ----------
+  function matchesProdTab(prod, eff, tab) {
+    if (state.pPinned.has(prod.file_name)) return true;
+    switch (tab) {
+      case "flagged_all": return eff.decision !== "clean" && eff.decision !== "keep";
+      case "exclude_product": return eff.decision === "exclude_product";
+      case "exclude_variants_only": return eff.decision === "exclude_variants_only";
+      case "maybe_review": return eff.decision === "maybe_review";
+      case "animal_creature":
+      case "face_on_object":
+      case "statue_doll":
+      case "human_print_product":
+      case "cards_gambling":
+        return eff.flagsHi.includes(tab) || eff.flagsMb.includes(tab);
+      case "toys_all": return prod.isToy;
+      case "edited": return eff.manual;
+      case "clean": return eff.decision === "clean" || eff.decision === "keep";
+      case "all": default: return true;
+    }
+  }
+
+  function getFilteredProducts() {
+    const q = state.pSearch.trim().toLowerCase();
+    const cat = state.pCat;
+    const out = [];
+    for (const p of state.products) {
+      const eff = getEffProduct(p);
+      if (!matchesProdTab(p, eff, state.pTab)) continue;
+      if (cat && p.category !== cat) continue;
+      if (q && !p._searchHay.includes(q)) continue;
+      out.push({ p, eff });
+    }
+    const decOrd = { exclude_product: 0, exclude_variants_only: 1, maybe_review: 2, keep: 3, clean: 4 };
+    out.sort((a, b) => {
+      if (state.pSort === "score") return b.p.maxVisScore - a.p.maxVisScore;
+      if (state.pSort === "rem_asc") return a.eff.remLiveClean - b.eff.remLiveClean;
+      if (state.pSort === "factory") return (b.eff.facHi + b.eff.revCnt) - (a.eff.facHi + a.eff.revCnt);
+      if (state.pSort === "title") return (a.p.title_en || a.p.title_zh).localeCompare(b.p.title_en || b.p.title_zh);
+      const da = decOrd[a.eff.decision] ?? 9;
+      const db = decOrd[b.eff.decision] ?? 9;
+      if (da !== db) return da - db;
+      return b.p.maxVisScore - a.p.maxVisScore || (b.eff.imgFlagHi - a.eff.imgFlagHi);
+    });
+    return out;
+  }
+
+  function renderProducts() {
+    const counts = {
+      flagged_all: 0, exclude_product: 0, exclude_variants_only: 0, maybe_review: 0,
+      animal_creature: 0, face_on_object: 0, statue_doll: 0, human_print_product: 0, cards_gambling: 0,
+      toys_all: 0, edited: 0, clean: 0, all: state.products.length,
+    };
+    for (const p of state.products) {
+      const e = getEffProduct(p);
+      if (e.decision !== "clean" && e.decision !== "keep") counts.flagged_all++;
+      if (e.decision === "exclude_product") counts.exclude_product++;
+      if (e.decision === "exclude_variants_only") counts.exclude_variants_only++;
+      if (e.decision === "maybe_review") counts.maybe_review++;
+      if (e.decision === "clean" || e.decision === "keep") counts.clean++;
+      if (e.manual) counts.edited++;
+      if (p.isToy) counts.toys_all++;
+      for (const k of ALL_CATS) {
+        if (e.flagsHi.includes(k) || e.flagsMb.includes(k)) counts[k]++;
+      }
+    }
+
+    const tabDefs = [
+      ["flagged_all", "🚨 ফ্ল্যাগড সব", "danger"],
+      ["exclude_product", "🚫 পুরো পণ্য বাদ", "danger"],
+      ["exclude_variants_only", "✂️ ভ্যারিয়েন্ট/ছবি বাদ", "warn"],
+      ["maybe_review", "🤔 সন্দেহজনক", "warn"],
+      ["animal_creature", "🐾 প্রাণী", ""],
+      ["face_on_object", "👁️ চোখ-মুখ/কুমড়া", ""],
+      ["statue_doll", "🗿 মূর্তি/পুতুল", ""],
+      ["human_print_product", "🧑 মানুষ প্রিন্ট", ""],
+      ["cards_gambling", "🃏 কার্ড/জুয়া", ""],
+      ["toys_all", "🧸 সব খেলনা", ""],
+      ["edited", "✏️ আমার সিদ্ধান্ত", "ok"],
+      ["clean", "✅ পরিষ্কার", "ok"],
+      ["all", "সব পণ্য", ""],
+    ];
+    $("prodTabs").innerHTML = tabDefs.map(([k, lbl, cls]) =>
+      `<button class="tab ${cls} ${state.pTab === k ? "active" : ""}" data-ptab="${k}">${lbl} <span class="badge">${counts[k]}</span></button>`
+    ).join("");
+
+    const filtered = getFilteredProducts();
+    const totalPages = Math.max(1, Math.ceil(filtered.length / state.pPageSize));
+    if (state.pPage > totalPages) state.pPage = totalPages;
+    const start = (state.pPage - 1) * state.pPageSize;
+    const pageItems = filtered.slice(start, start + state.pPageSize);
+
+    const grid = $("prodGrid");
+    grid.classList.toggle("compact", state.pCompact);
+    $("pCompactChk").checked = state.pCompact;
+    $("pSelCount").textContent = `${state.pSelected.size} সিলেক্টেড (${filtered.length}টি মিলেছে)`;
+
+    const pinBtn = $("pFlushPinBtn");
+    if (state.pPinned.size > 0) {
+      pinBtn.classList.remove("hidden");
+      pinBtn.textContent = `🔄 নতুন করে ফিল্টার (${state.pPinned.size} পিনড)`;
+    } else {
+      pinBtn.classList.add("hidden");
+    }
+
+    if (!pageItems.length) {
+      grid.innerHTML = `<div style="grid-column:1/-1;text-align:center;padding:42px;color:var(--muted)">এই ফিল্টারে কোনো পণ্য নেই।</div>`;
+    } else {
+      const thumbLimit = state.pCompact ? 3 : 4;
+      grid.innerHTML = pageItems.map(({ p, eff }) => {
+        const isSel = state.pSelected.has(p.file_name);
+        const isPin = state.pPinned.has(p.file_name);
+        const remCls = eff.remLiveClean === 0 ? "zero" : (eff.remLiveClean <= 1 ? "low" : "ok");
+        const exclSet = new Set(eff.excludedUrls);
+
+        const thumbsHtml = p.thumbs.slice(0, thumbLimit).map((im, idx) => {
+          const ic = getEffImgComp(im);
+          const isFl = ic.hi.length > 0;
+          const isEx = exclSet.has(im.canonical_url) || isImgExcludedLive(im).excluded;
+          const more = idx === thumbLimit - 1 && p.total_links > thumbLimit
+            ? `<div class="thumb-more">+${p.total_links - thumbLimit}</div>` : "";
+          const mark = im.has_woman === "true" ? "👩" : (isFl ? "⚠️" : (getEffFactoryTier(im) === "factory_high" ? "🏭" : ""));
+          const src = im.cleaned_jsdelivr_url || im.img_link;
+          return `<div class="thumb-box ${isFl ? "is-flagged" : ""} ${isEx ? "is-excl" : ""}">` +
+            `<img src="${esc(src)}" loading="lazy" referrerpolicy="no-referrer" alt="">` +
+            (mark ? `<span class="tmark">${mark}</span>` : "") + more + `</div>`;
+        }).join("");
+
+        const tags = [];
+        for (const k of eff.flagsHi) tags.push(`<span class="tag hi">${CAT_LABELS[k] || k}</span>`);
+        for (const k of eff.flagsMb) tags.push(`<span class="tag mb">${CAT_LABELS[k] || k}?</span>`);
+        if (p.is_edu_card) tags.push(`<span class="tag edu">📚 শিক্ষামূলক কার্ড?</span>`);
+        if (eff.facHi + eff.revCnt > 0) tags.push(`<span class="tag fac">🏭 ${eff.facHi + eff.revCnt}</span>`);
+        if (eff.womanCnt > 0) tags.push(`<span class="tag rev">👩 ${eff.womanCnt}</span>`);
+        if (eff.manual) tags.push(`<span class="tag edu">✏️ এডিটেড</span>`);
+        if (!tags.length) tags.push(`<span class="tag muted">✅ পরিষ্কার</span>`);
+
+        const titleDisp = p.title_en || p.title_zh;
+        const partialLabel = eff.excludedVariants.length || eff.excludedUrls.length
+          ? `✂️ (${eff.excludedVariants.length}v/${eff.excludedUrls.length}i)`
+          : "✂️ ভ্যারিয়েন্ট";
+
+        return `<article class="pcard dec-${esc(eff.decision)} ${isSel ? "selected" : ""} ${isPin ? "pinned" : ""}" data-fn="${esc(p.file_name)}">` +
+          `<div class="pcard-head">` +
+            `<input type="checkbox" class="pchk" ${isSel ? "checked" : ""}>` +
+            `<span class="oid">${esc(p.offer_id || p.file_name.slice(0, 12))}</span>` +
+            `<span class="cat-pill" title="${esc(p.category)}">${esc(p.category)}</span>` +
+            `<span class="rem-pill ${remCls}" title="মোট ${p.total_links} ছবি | বাকি পরিষ্কার ${eff.remLiveClean}">${eff.remLiveClean}/${p.total_links}</span>` +
+          `</div>` +
+          `<div class="thumb-strip" data-open-modal="1" title="সব ছবি ও ভ্যারিয়েন্ট দেখতে ক্লিক করুন">${thumbsHtml}</div>` +
+          `<div class="pcard-body">` +
+            `<div class="ptitle" title="${esc(titleDisp)}">${esc(titleDisp)}</div>` +
+            `<div class="ptitle-zh" title="${esc(p.title_zh)}">${esc(p.title_zh)}${p.price_cny ? " • ¥" + esc(p.price_cny) : ""}</div>` +
+            `<div class="tag-row">${tags.join("")}</div>` +
+            (p.reasons ? `<div class="reasons-txt">${esc(p.reasons)}</div>` : "") +
+            (eff.excludedVariants.length ? `<div class="var-preview" title="${esc(eff.excludedVariants.join(" || "))}">✂️ বাদ ভ্যারিয়েন্ট: ${esc(eff.excludedVariants.join(", "))}</div>` : "") +
+            (eff.note ? `<div style="font-size:11px;color:#93c5fd">📝 ${esc(eff.note)}</div>` : "") +
+          `</div>` +
+          `<div class="pcard-actions">` +
+            `<button class="btn xs green ${eff.decision === "keep" ? "active" : ""}" data-pdec="keep" title="পুরো পণ্য রাখুন">✅</button>` +
+            `<button class="btn xs amber ${eff.decision === "exclude_variants_only" ? "active" : ""}" data-open-modal="1" title="নিয়ম ৩: নির্দিষ্ট ভ্যারিয়েন্ট ও ছবি বাদ (পণ্য থাকবে)">${partialLabel}</button>` +
+            `<button class="btn xs red ${eff.decision === "exclude_product" ? "active" : ""}" data-pdec="exclude_product" title="পুরো পণ্য বাদ">🚫 বাদ</button>` +
+            `<button class="btn xs purple ${eff.decision === "maybe_review" ? "active" : ""}" data-pdec="maybe_review" title="পরে দেখব">🤔</button>` +
+          `</div>` +
+        `</article>`;
+      }).join("");
+    }
+
+    renderPager($("prodPager"), state.pPage, totalPages, filtered.length, (np) => {
+      state.pPage = np;
+      renderProducts();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+  }
+
+  function setProdDecision(fileName, dec, keepPinned = true) {
+    const p = state.prodByFile.get(fileName);
+    if (!p) return;
+    if (dec === "reset") {
+      delete state.prodOv[fileName];
+    } else {
+      const prev = state.prodOv[fileName] || {};
+      state.prodOv[fileName] = {
+        decision: dec,
+        excludedVariants: dec === "keep" ? [] : (prev.excludedVariants || p._autoExclVars),
+        excludedUrls: dec === "keep" ? [] : (prev.excludedUrls || []),
+        note: prev.note || "",
+      };
+    }
+    if (keepPinned) state.pPinned.add(fileName);
+    saveStorage();
+  }
+
+  // ---------- RULE #3 MODAL ----------
+  function openProductModal(fileName) {
+    const p = state.prodByFile.get(fileName);
+    if (!p) return;
+    state.modalFile = fileName;
+    state.modalProdList = getFilteredProducts().map((x) => x.p.file_name);
+    const eff = getEffProduct(p);
+    state.modalDraftVars = new Set(eff.excludedVariants);
+    state.modalDraftUrls = new Set(eff.excludedUrls);
+    // Also mark any images explicitly excluded in Mode 2
+    for (const im of p.images) {
+      const ov = state.imgOv[im.row_id];
+      if (ov && ov !== "keep") state.modalDraftUrls.add(im.canonical_url);
+    }
+    state.modalCustomVars = eff.excludedVariants.filter((v) => !p.allVariants.includes(v));
+
+    $("pmNoteInput").value = eff.note || "";
+    $("pmCustomVarInput").value = "";
+    renderProductModal();
+    $("prodModal").classList.remove("hidden");
+  }
+
+  function renderProductModal() {
+    const p = state.prodByFile.get(state.modalFile);
+    if (!p) return;
+    const idx = state.modalProdList.indexOf(p.file_name);
+    $("pmTitle").textContent = p.title_en || p.title_zh;
+    $("pmMeta").textContent = `offerId: ${p.offer_id || "-"} • ${p.category}${p.price_cny ? " • ¥" + p.price_cny : ""} • ${idx >= 0 ? (idx + 1) + "/" + state.modalProdList.length : ""}`;
+
+    // Safety calculation
+    let wCnt = 0, exCnt = 0, remCnt = 0;
+    for (const im of p.images) {
+      const isW = im.has_woman === "true";
+      const isEx = state.modalDraftUrls.has(im.canonical_url);
+      if (isW) wCnt++;
+      if (isEx) exCnt++;
+      if (!isW && !isEx && im.factory_tier !== "ui_icon") remCnt++;
+    }
+    const sb = $("pmSafety");
+    sb.className = "safety-banner " + (remCnt === 0 ? "danger" : (remCnt === 1 ? "warn" : "ok"));
+    sb.innerHTML =
+      `<span>মোট ছবি: <b>${p.total_links}</b></span>` +
+      `<span>👩 মহিলা বাদ: <b>${wCnt}</b></span>` +
+      `<span>✂️ সিলেক্টেড বাদ ছবি: <b>${exCnt}</b></span>` +
+      `<span>✂️ বাদ ভ্যারিয়েন্ট: <b>${state.modalDraftVars.size}</b></span>` +
+      `<span style="margin-left:auto">${remCnt === 0 ? "🚨 সতর্কতা: ০টি পরিষ্কার ছবি বাকি থাকবে!" : (remCnt === 1 ? "⚠️ মাত্র ১টি ছবি বাকি থাকবে" : `✅ ${remCnt}টি পরিষ্কার ছবি বাকি থাকবে`)}</span>`;
+
+    $("pmReasonsBox").innerHTML =
+      `<div><b>চাইনিজ শিরোনাম:</b> ${esc(p.title_zh)} &nbsp;|&nbsp; <span style="color:var(--muted)">${esc(p.file_name)}</span></div>` +
+      (p.reasons ? `<div style="margin-top:3px;color:#fcd34d"><b>ফ্ল্যাগ কারণ:</b> ${esc(p.reasons)}</div>` : "");
+
+    // Variant chips
+    const allVars = [...p.allVariants, ...state.modalCustomVars];
+    const aiHitSet = new Set(p._autoExclVars);
+    $("pmVarCount").textContent = `${state.modalDraftVars.size} / ${allVars.length} বাদ সিলেক্টেড`;
+    if (!allVars.length) {
+      $("pmVarChips").innerHTML = `<span style="color:var(--muted);font-size:12px">এই পণ্যে কোনো ভ্যারিয়েন্ট পাওয়া যায়নি (চাইলে নিচে কাস্টম নাম যোগ করুন বা সরাসরি ছবি বাদ দিন)।</span>`;
+    } else {
+      $("pmVarChips").innerHTML = allVars.map((v) => {
+        const ex = state.modalDraftVars.has(v);
+        const hit = aiHitSet.has(v);
+        return `<button type="button" class="vchip ${hit ? "ai-hit" : ""} ${ex ? "excluded" : ""}" data-vchip="${esc(v)}">` +
+          `${ex ? "✕" : (hit ? "⚠️" : "○")} ${esc(v)}</button>`;
+      }).join("");
+    }
+
+    // Images grid
+    $("pmImgCount").textContent = `${state.modalDraftUrls.size} / ${p.images.length} ছবি বাদ সিলেক্টেড`;
+    $("pmImgGrid").innerHTML = p.images.map((im) => {
+      const ic = getEffImgComp(im);
+      const ft = getEffFactoryTier(im);
+      const isEx = state.modalDraftUrls.has(im.canonical_url);
+      const isW = im.has_woman === "true";
+      const isAi = ic.hi.length > 0 || ic.mb.length > 0;
+      const src = im.cleaned_jsdelivr_url || im.img_link;
+      const badge = isEx ? "✕ বাদ" : (isW ? "👩 মহিলা" : (ic.hi.length ? "⚠️ High" : (ft === "factory_high" ? "🏭 ফ্যাক্টরি" : (ft === "review_thumb" ? "💬 রিভিউ" : `#${im.row_id}`))));
+      return `<div class="mimg-card ${isEx ? "excluded" : ""} ${isAi ? "ai-flag" : ""} ${isW ? "is-woman" : ""}" data-murl="${esc(im.canonical_url)}" data-mrid="${esc(im.row_id)}">` +
+        `<span class="mbadge">${badge}</span>` +
+        `<button type="button" class="mimg-zoom" data-mzoom="${esc(im.row_id)}" title="বড় করে দেখুন">🔍</button>` +
+        `<img src="${esc(src)}" loading="lazy" referrerpolicy="no-referrer" alt="">` +
+        `<div class="mimg-info">` +
+          `<div style="color:#93c5fd;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(im.dom_role)} • ${esc(im.url_type)}</div>` +
+          (im.sku_variant_label ? `<div style="color:#fcd34d;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="${esc(im.sku_variant_label)}">🏷️ ${esc(im.sku_variant_label)}</div>` : "") +
+          (im.compliance_max_score > 0 ? `<div style="color:#fca5a5">comp:${im.compliance_max_score.toFixed(2)} ${im.best_visual_tag ? esc(im.best_visual_tag.slice(0, 18)) : ""}</div>` : "") +
+          (im.factory_score > 0 ? `<div style="color:#67e8f9">fac:${im.factory_score.toFixed(2)}</div>` : "") +
+        `</div>` +
+      `</div>`;
+    }).join("");
+  }
+
+  function saveProductModal(decision) {
+    const p = state.prodByFile.get(state.modalFile);
+    if (!p) return;
+    if (decision === "reset") {
+      delete state.prodOv[p.file_name];
+      showToast("↩️ পণ্যের সিদ্ধান্ত Auto রিসেট হয়েছে");
+    } else {
+      const exVars = decision === "keep" ? [] : Array.from(state.modalDraftVars);
+      const exUrls = decision === "keep" ? [] : Array.from(state.modalDraftUrls);
+      state.prodOv[p.file_name] = {
+        decision,
+        excludedVariants: exVars,
+        excludedUrls: exUrls,
+        note: $("pmNoteInput").value.trim(),
+      };
+      // Sync individual image exclusions when choosing keep/partial
+      if (decision === "keep") {
+        for (const im of p.images) {
+          if (state.imgOv[im.row_id] === "exclude_compliance") delete state.imgOv[im.row_id];
+        }
+      }
+      const lbl = {
+        keep: "✅ পণ্য রাখা হয়েছে",
+        exclude_variants_only: `✂️ সংরক্ষিত: ${exVars.length} ভ্যারিয়েন্ট + ${exUrls.length} ছবি বাদ (পণ্য থাকবে)`,
+        exclude_product: "🚫 পুরো পণ্য বাদ মার্ক করা হয়েছে",
+        maybe_review: "🤔 পরে দেখব মার্ক করা হয়েছে",
+      }[decision];
+      showToast(lbl);
+    }
+    state.pPinned.add(p.file_name);
+    saveStorage();
+    renderAll();
+    closeProductModal();
+  }
+
+  function closeProductModal() {
+    $("prodModal").classList.add("hidden");
+    state.modalFile = null;
+  }
+
+  // ---------- MODE 2: IMAGES (Option ক) ----------
+  function matchesImgTab(img, tab) {
+    if (state.iPinned.has(img.row_id)) return true;
+    const ft = getEffFactoryTier(img);
+    const ic = getEffImgComp(img);
+    const ov = state.imgOv[img.row_id];
+    switch (tab) {
+      case "factory_high": return ft === "factory_high";
+      case "factory_maybe": return ft === "factory_maybe";
+      case "review_thumb": return ft === "review_thumb";
+      case "repeated": return img.offer_repeat_count >= 2;
+      case "ui_icon": return ft === "ui_icon";
+      case "comp_flagged": return ic.hi.length > 0 || ic.mb.length > 0;
+      case "woman_edited": return img.has_woman === "true" || img.manual_edited;
+      case "excluded": return (ov && ov !== "keep") || isImgExcludedLive(img).excluded;
+      case "errors": return img.audit_status === "error";
+      case "all": default: return true;
+    }
+  }
+
+  function getFilteredImages() {
+    const q = state.iSearch.trim().toLowerCase();
+    const role = state.iRole;
+    const out = [];
+    for (const im of state.images) {
+      if (!matchesImgTab(im, state.iTab)) continue;
+      if (role && im.dom_role !== role) continue;
+      if (q && !im._searchHay.includes(q)) continue;
+      out.push(im);
+    }
+    out.sort((a, b) => {
+      if (state.iSort === "rep_desc") return b.offer_repeat_count - a.offer_repeat_count || b.factory_score - a.factory_score;
+      if (state.iSort === "comp_desc") return b.compliance_max_score - a.compliance_max_score;
+      if (state.iSort === "row_asc") return inum(a.row_id) - inum(b.row_id);
+      return b.factory_score - a.factory_score || b.offer_repeat_count - a.offer_repeat_count;
+    });
+    return out;
+  }
+
+  function renderImages() {
+    const counts = {
+      factory_high: 0, factory_maybe: 0, review_thumb: 0, repeated: 0,
+      ui_icon: 0, comp_flagged: 0, woman_edited: 0, excluded: 0, errors: 0, all: state.images.length,
+    };
+    for (const im of state.images) {
+      const ft = getEffFactoryTier(im);
+      const ic = getEffImgComp(im);
+      if (ft === "factory_high") counts.factory_high++;
+      if (ft === "factory_maybe") counts.factory_maybe++;
+      if (ft === "review_thumb") counts.review_thumb++;
+      if (im.offer_repeat_count >= 2) counts.repeated++;
+      if (ft === "ui_icon") counts.ui_icon++;
+      if (ic.hi.length || ic.mb.length) counts.comp_flagged++;
+      if (im.has_woman === "true" || im.manual_edited) counts.woman_edited++;
+      if (isImgExcludedLive(im).excluded) counts.excluded++;
+      if (im.audit_status === "error") counts.errors++;
+    }
+
+    const tabDefs = [
+      ["factory_high", "🏭 ফ্যাক্টরি নিশ্চিত", "danger"],
+      ["factory_maybe", "🤔 ফ্যাক্টরি সন্দেহ", "warn"],
+      ["review_thumb", "💬 রিভিউ থাম্ব", "warn"],
+      ["repeated", "🔁 রিপিট (≥2 পণ্য)", ""],
+      ["ui_icon", "🔖 UI আইকন", ""],
+      ["comp_flagged", "🚨 কমপ্লায়েন্স ছবি", "danger"],
+      ["woman_edited", "👩 মহিলা / ✏️ এডিট", ""],
+      ["excluded", "🗑️ বাদ দেয়া ছবি", "danger"],
+      ["errors", "❌ এরর", ""],
+      ["all", "সব ছবি", ""],
+    ];
+    $("imgTabs").innerHTML = tabDefs.map(([k, lbl, cls]) =>
+      `<button class="tab ${cls} ${state.iTab === k ? "active" : ""}" data-itab="${k}">${lbl} <span class="badge">${counts[k]}</span></button>`
+    ).join("");
+
+    const filtered = getFilteredImages();
+    const totalPages = Math.max(1, Math.ceil(filtered.length / state.iPageSize));
+    if (state.iPage > totalPages) state.iPage = totalPages;
+    const start = (state.iPage - 1) * state.iPageSize;
+    const pageItems = filtered.slice(start, start + state.iPageSize);
+
+    $("iSelCount").textContent = `${state.iSelected.size} সিলেক্টেড (${filtered.length}টি মিলেছে)`;
+    const pinBtn = $("iFlushPinBtn");
+    if (state.iPinned.size > 0) {
+      pinBtn.classList.remove("hidden");
+      pinBtn.textContent = `🔄 নতুন করে ফিল্টার (${state.iPinned.size} পিনড)`;
+    } else {
+      pinBtn.classList.add("hidden");
+    }
+
+    const grid = $("imgGrid");
+    if (!pageItems.length) {
+      grid.innerHTML = `<div style="grid-column:1/-1;text-align:center;padding:42px;color:var(--muted)">এই ট্যাবে কোনো ছবি নেই।</div>`;
+    } else {
+      grid.innerHTML = pageItems.map((im) => {
+        const ft = getEffFactoryTier(im);
+        const ic = getEffImgComp(im);
+        const ov = state.imgOv[im.row_id] || "";
+        const isSel = state.iSelected.has(im.row_id);
+        const isPin = state.iPinned.has(im.row_id);
+        const src = im.cleaned_jsdelivr_url || im.img_link;
+
+        const tags = [];
+        if (ft !== "product_photo") tags.push(`<span class="tag fac">${esc(ft)}</span>`);
+        if (im.dom_role && im.dom_role !== "unknown") tags.push(`<span class="tag muted">${esc(im.dom_role)}</span>`);
+        if (im.offer_repeat_count >= 2) tags.push(`<span class="tag mb">🔁 ×${im.offer_repeat_count}</span>`);
+        if (im.has_woman === "true") tags.push(`<span class="tag rev">👩 মহিলা</span>`);
+        if (im.manual_edited) tags.push(`<span class="tag edu">✏️ ৩৬৮</span>`);
+        for (const k of ic.hi) tags.push(`<span class="tag hi">${CAT_LABELS[k] || k}</span>`);
+        for (const k of ic.mb) tags.push(`<span class="tag mb">${CAT_LABELS[k] || k}?</span>`);
+
+        const scoreTxt = [
+          im.factory_score > 0 ? `F:${im.factory_score.toFixed(2)}` : "",
+          im.compliance_max_score > 0 ? `C:${im.compliance_max_score.toFixed(2)}` : "",
+        ].filter(Boolean).join(" ");
+
+        return `<article class="icard ${ov ? "st-" + esc(ov) : ""} ${isSel ? "selected" : ""} ${isPin ? "pinned" : ""}" data-rid="${esc(im.row_id)}">` +
+          `<div class="icard-imgwrap" data-lb="${esc(im.row_id)}">` +
+            `<input type="checkbox" class="icard-chk" ${isSel ? "checked" : ""}>` +
+            `<span class="icard-id">#${esc(im.row_id)}</span>` +
+            (scoreTxt ? `<span class="icard-score">${scoreTxt}</span>` : "") +
+            `<img src="${esc(src)}" loading="lazy" referrerpolicy="no-referrer" alt="">` +
+          `</div>` +
+          `<div class="icard-body">` +
+            `<div class="icard-fn" title="${esc(im.file_name)}">${esc(im.title_en || im.file_name)}</div>` +
+            `<div class="tag-row">${tags.join("")}</div>` +
+            (im.sku_variant_label ? `<div style="color:#fcd34d;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="${esc(im.sku_variant_label)}">🏷️ ${esc(im.sku_variant_label)}</div>` : "") +
+            (im.factory_reasons ? `<div style="color:#67e8f9;font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="${esc(im.factory_reasons)}">${esc(im.factory_reasons)}</div>` : "") +
+            (im.compliance_reasons ? `<div style="color:#fca5a5;font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="${esc(im.compliance_reasons)}">${esc(im.compliance_reasons)}</div>` : "") +
+          `</div>` +
+          `<div class="icard-actions">` +
+            `<button class="btn xs amber ${ov === "exclude_factory" ? "active" : ""}" data-idec="exclude_factory" title="ফ্যাক্টরি/রিভিউ ছবি হিসেবে বাদ">🏭</button>` +
+            `<button class="btn xs red ${ov === "exclude_compliance" ? "active" : ""}" data-idec="exclude_compliance" title="কমপ্লায়েন্স কারণে বাদ">🚨</button>` +
+            `<button class="btn xs green ${ov === "keep" ? "active" : ""}" data-idec="keep" title="পণ্যের ছবি — রাখুন">✅</button>` +
+            `<button class="btn xs" data-iprod="${esc(im.file_name)}" title="পণ্য মোডাল খুলুন">📦</button>` +
+          `</div>` +
+        `</article>`;
+      }).join("");
+    }
+
+    renderPager($("imgPager"), state.iPage, totalPages, filtered.length, (np) => {
+      state.iPage = np;
+      renderImages();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+  }
+
+  function setImgDecision(rid, dec, keepPinned = true) {
+    if (dec === "reset") delete state.imgOv[rid];
+    else state.imgOv[rid] = dec;
+    if (keepPinned) state.iPinned.add(rid);
+    saveStorage();
+  }
+
+  // ---------- MODE 3: EMPTY-PRODUCT SAFETY ----------
+  function computeLiveEmptyRows() {
+    const out = [];
+    for (const r of state.liveEmptyRows) {
+      out.push({
+        source: "data/products.csv",
+        id_or_sku: r.id_or_sku || "",
+        offer_id: r.offer_id || "",
+        file_or_product: r.file_or_product || "",
+        category: r.category || "",
+        total_links: inum(r.total_links),
+        removed_woman: inum(r.removed_woman),
+        remaining_after_woman: inum(r.remaining_after_woman),
+        remaining_after_factory: inum(r.remaining_after_factory),
+        remaining_after_all: inum(r.remaining_after_all),
+        risk_level: r.risk_level || "LOW_2",
+        backup_clean_count: inum(r.backup_clean_count),
+        backup_sample_urls: r.backup_sample_urls || "",
+        note: r.note || "",
+        canOpenModal: false,
+      });
+    }
+    for (const p of state.products) {
+      const e = getEffProduct(p);
+      if (e.decision === "exclude_product") continue; // intentionally excluded whole product
+      const minRem = Math.min(e.remAfterWoman, e.remAfterFac, e.remLiveClean);
+      if (minRem <= 2) {
+        const risk = minRem === 0 ? "EMPTY_0" : (minRem === 1 ? "LOW_1" : "LOW_2");
+        const notes = [];
+        if (p.total_links === 1) notes.push("মূল ফাইলেই ১টি ছবি");
+        if (e.womanCnt) notes.push(`মহিলা:${e.womanCnt}`);
+        if (e.facHi + e.revCnt) notes.push(`ফ্যাক্টরি/রিভিউ:${e.facHi + e.revCnt}`);
+        if (e.iconCnt) notes.push(`UIআইকন:${e.iconCnt}`);
+        if (e.exclLive) notes.push(`আপনি বাদ দিয়েছেন:${e.exclLive}`);
+        out.push({
+          source: "unique_image_links.csv",
+          id_or_sku: p.offer_id || p.file_name.slice(0, 20),
+          offer_id: p.offer_id,
+          file_or_product: p.file_name,
+          category: p.category,
+          total_links: p.total_links,
+          removed_woman: e.womanCnt,
+          remaining_after_woman: e.remAfterWoman,
+          remaining_after_factory: e.remAfterFac,
+          remaining_after_all: e.remLiveClean,
+          risk_level: risk,
+          backup_clean_count: 0,
+          backup_sample_urls: "",
+          note: notes.join(", "),
+          canOpenModal: true,
+        });
+      }
+    }
+    const rOrd = { EMPTY_0: 0, LOW_1: 1, LOW_2: 2 };
+    out.sort((a, b) => (a.source === "data/products.csv" ? 0 : 1) - (b.source === "data/products.csv" ? 0 : 1) || (rOrd[a.risk_level] ?? 9) - (rOrd[b.risk_level] ?? 9));
+    return out;
+  }
+
+  function renderEmptyAudit() {
+    const all = computeLiveEmptyRows();
+    const filtered = all.filter((r) => {
+      if (state.eFilter === "EMPTY_0") return r.risk_level === "EMPTY_0";
+      if (state.eFilter === "LOW_1") return r.risk_level === "LOW_1";
+      if (state.eFilter === "products_csv") return r.source === "data/products.csv";
+      if (state.eFilter === "unique_csv") return r.source === "unique_image_links.csv";
+      return true;
+    });
+    document.querySelectorAll("[data-efilter]").forEach((b) => {
+      b.classList.toggle("primary", b.dataset.efilter === state.eFilter);
+    });
+    $("emptyNote").textContent = state.liveEmptyRows.length
+      ? `মোট ${filtered.length} সারি (products.csv + লাইভ সিদ্ধান্ত)`
+      : `মোট ${filtered.length} সারি • টিপস: data/products.csv দেখতে empty_products_audit.csv-ও লোড করুন`;
+
+    const tb = $("emptyTbody");
+    if (!filtered.length) {
+      tb.innerHTML = `<tr><td colspan="11" style="text-align:center;padding:28px;color:var(--muted)">কোনো ঝুঁকিপূর্ণ পণ্য নেই।</td></tr>`;
+      return;
+    }
+    tb.innerHTML = filtered.map((r) => {
+      const rCls = r.risk_level === "EMPTY_0" ? "hi" : (r.risk_level === "LOW_1" ? "mb" : "muted");
+      const bUrls = splitList(r.backup_sample_urls, "|").map(safeUrl).filter(Boolean);
+      const thumbs = bUrls.length
+        ? `<div class="mini-thumbs">${bUrls.map((u) => `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer"><img src="${esc(u)}" referrerpolicy="no-referrer" loading="lazy" alt="backup"></a>`).join("")}</div>`
+        : "";
+      return `<tr>` +
+        `<td><span class="tag ${r.source === "data/products.csv" ? "rev" : "fac"}">${esc(r.source === "data/products.csv" ? "products.csv" : "unique_csv")}</span></td>` +
+        `<td><span class="tag ${rCls}">${esc(r.risk_level)}</span></td>` +
+        `<td style="font-family:ui-monospace,monospace">${esc(r.id_or_sku)}</td>` +
+        `<td style="max-width:270px;word-break:break-word">${esc(r.file_or_product)}</td>` +
+        `<td>${esc(r.category)}</td>` +
+        `<td><b>${r.total_links}</b></td>` +
+        `<td style="color:${r.remaining_after_woman === 0 ? "#fca5a5" : "inherit"}"><b>${r.remaining_after_woman}</b></td>` +
+        `<td style="color:${r.remaining_after_factory === 0 ? "#fca5a5" : "inherit"}"><b>${r.remaining_after_factory}</b></td>` +
+        `<td style="color:${r.remaining_after_all === 0 ? "#fca5a5" : "#6ee7b7"}"><b>${r.remaining_after_all}</b></td>` +
+        `<td><div>${esc(r.note)}</div>${thumbs}</td>` +
+        `<td>${r.canOpenModal ? `<button class="btn xs amber" data-open-pmodal="${esc(r.file_or_product)}">📦 খুলুন</button>` : (bUrls.length ? `<button class="btn xs green" data-copy-urls="${esc(bUrls.join("\n"))}">📋 ব্যাকআপ কপি</button>` : "—")}</td>` +
+      `</tr>`;
+    }).join("");
+  }
+
+  // ---------- Lightbox ----------
+  function openLightbox(rowId, customList = null) {
+    state.lbList = customList || getFilteredImages().map((x) => x.row_id);
+    state.lbIdx = state.lbList.indexOf(rowId);
+    if (state.lbIdx < 0) {
+      state.lbList = [rowId];
+      state.lbIdx = 0;
+    }
+    renderLightbox();
+    $("lightbox").classList.remove("hidden");
+  }
+
+  function renderLightbox() {
+    const rid = state.lbList[state.lbIdx];
+    const im = state.imgById.get(rid);
+    if (!im) return;
+    const src = im.cleaned_jsdelivr_url || im.img_link;
+    $("lbImg").src = src;
+    $("lbOpenOrig").href = im.img_link || src;
+    $("lbCounter").textContent = `${state.lbIdx + 1} / ${state.lbList.length} (#${im.row_id})`;
+    $("lbTitle").textContent = `${im.title_en || im.file_name} • ${im.dom_role} • ${im.url_type}${im.width ? ` • ${im.width}×${im.height}` : ""}`;
+    const ov = state.imgOv[rid] || "";
+    $("lbBtnFac").classList.toggle("active", ov === "exclude_factory");
+    $("lbBtnComp").classList.toggle("active", ov === "exclude_compliance");
+    $("lbBtnKeep").classList.toggle("active", ov === "keep");
+
+    const tags = [];
+    const ft = getEffFactoryTier(im);
+    tags.push(`<span class="tag fac">${esc(ft)} (${im.factory_score.toFixed(2)})</span>`);
+    if (im.offer_repeat_count >= 2) tags.push(`<span class="tag mb">🔁 ${im.offer_repeat_count} offerId</span>`);
+    if (im.sku_variant_label) tags.push(`<span class="tag mb">🏷️ ${esc(im.sku_variant_label)}</span>`);
+    if (im.has_woman === "true") tags.push(`<span class="tag rev">👩 মহিলা</span>`);
+    if (im.factory_reasons) tags.push(`<span class="tag muted">${esc(im.factory_reasons)}</span>`);
+    if (im.compliance_reasons) tags.push(`<span class="tag hi">${esc(im.compliance_reasons)}</span>`);
+    if (im.chinese_text) tags.push(`<span class="tag muted">OCR: ${esc(im.chinese_text.slice(0, 60))}</span>`);
+    $("lbTags").innerHTML = tags.join("");
+  }
+
+  function closeLightbox() {
+    $("lightbox").classList.add("hidden");
+    state.lbIdx = -1;
+  }
+
+  // ---------- Pagination helper ----------
+  function renderPager(el, page, totalPages, totalItems, onGo) {
+    if (totalPages <= 1) {
+      el.innerHTML = totalItems ? `<span>মোট ${totalItems}টি দেখানো হচ্ছে</span>` : "";
+      return;
+    }
+    el.innerHTML =
+      `<button class="btn sm" data-pg="1" ${page <= 1 ? "disabled" : ""}>« প্রথম</button>` +
+      `<button class="btn sm" data-pg="${page - 1}" ${page <= 1 ? "disabled" : ""}>‹ আগে</button>` +
+      `<span>পাতা <b>${page}</b> / ${totalPages} (মোট ${totalItems})</span>` +
+      `<button class="btn sm" data-pg="${page + 1}" ${page >= totalPages ? "disabled" : ""}>পরে ›</button>` +
+      `<button class="btn sm" data-pg="${totalPages}" ${page >= totalPages ? "disabled" : ""}>শেষ »</button>`;
+    el.querySelectorAll("[data-pg]").forEach((b) => {
+      b.onclick = () => {
+        const np = parseInt(b.dataset.pg, 10);
+        if (np >= 1 && np <= totalPages && np !== page) onGo(np);
+      };
+    });
+  }
+
+  function renderAll() {
+    renderTopBar();
+    if (state.mode === "products") renderProducts();
+    else if (state.mode === "images") renderImages();
+    else renderEmptyAudit();
+  }
+
+  // ---------- Exports ----------
+  function doExport(kind) {
+    if (kind === "json_backup") {
+      const payload = {
+        v: 1,
+        exportedAt: new Date().toISOString(),
+        slCompHi: state.slCompHi,
+        slCompMb: state.slCompMb,
+        slFacThr: state.slFacThr,
+        prodOv: state.prodOv,
+        imgOv: state.imgOv,
+      };
+      downloadFile("audit_decisions_backup.json", JSON.stringify(payload, null, 2), "application/json");
+      showToast("💾 JSON ব্যাকআপ ডাউনলোড হয়েছে");
+      return;
+    }
+
+    if (kind === "product_decisions" || kind === "partial_variants" || kind === "excluded_products") {
+      const hdr = [
+        "file name", "offer_id", "category", "title_zh", "title_en", "price_cny",
+        "total_links", "remaining_clean_images", "auto_suggested", "final_decision",
+        "manual_override", "flags_high", "flags_maybe", "is_edu_card",
+        "excluded_variants", "excluded_image_urls", "reasons", "note",
+      ];
+      let rows = state.products.map((p) => {
+        const e = getEffProduct(p);
+        return {
+          "file name": p.file_name,
+          offer_id: p.offer_id,
+          category: p.category,
+          title_zh: p.title_zh,
+          title_en: p.title_en,
+          price_cny: p.price_cny,
+          total_links: p.total_links,
+          remaining_clean_images: e.remLiveClean,
+          auto_suggested: e.autoAction,
+          final_decision: e.decision,
+          manual_override: e.manual ? "true" : "false",
+          flags_high: e.flagsHi.join(","),
+          flags_maybe: e.flagsMb.join(","),
+          is_edu_card: p.is_edu_card ? "true" : "false",
+          excluded_variants: e.excludedVariants.join(" || "),
+          excluded_image_urls: e.excludedUrls.join(" | "),
+          reasons: p.reasons,
+          note: e.note,
+        };
+      });
+      let fname = "audit_product_decisions.csv";
+      if (kind === "partial_variants") {
+        rows = rows.filter((r) => r.final_decision === "exclude_variants_only");
+        fname = "partial_variant_exclusions.csv";
+      } else if (kind === "excluded_products") {
+        rows = rows.filter((r) => r.final_decision === "exclude_product");
+        fname = "excluded_products.csv";
+      }
+      downloadFile(fname, toCSV(hdr, rows));
+      showToast(`⬇️ ${fname} (${rows.length} সারি)`);
+      return;
+    }
+
+    if (kind === "excluded_images") {
+      const hdr = [
+        "row_id", "file name", "offer_id", "img link", "canonical_url",
+        "exclude_reason", "factory_tier", "factory_score", "dom_role",
+        "url_type", "offer_repeat_count", "sku_variant_label",
+        "compliance_flags_high", "has_woman",
+      ];
+      const rows = [];
+      for (const im of state.images) {
+        const ex = isImgExcludedLive(im);
+        if (!ex.excluded) continue;
+        rows.push({
+          row_id: im.row_id,
+          "file name": im.file_name,
+          offer_id: im.offer_id,
+          "img link": im.img_link,
+          canonical_url: im.canonical_url,
+          exclude_reason: ex.reason,
+          factory_tier: getEffFactoryTier(im),
+          factory_score: im.factory_score.toFixed(4),
+          dom_role: im.dom_role,
+          url_type: im.url_type,
+          offer_repeat_count: im.offer_repeat_count,
+          sku_variant_label: im.sku_variant_label,
+          compliance_flags_high: getEffImgComp(im).hi.join(","),
+          has_woman: im.has_woman,
+        });
+      }
+      downloadFile("excluded_images_links.csv", toCSV(hdr, rows));
+      showToast(`⬇️ excluded_images_links.csv (${rows.length} ছবি)`);
+      return;
+    }
+
+    if (kind === "clean_kept_images") {
+      const hdr = ["file name", "img link"];
+      const rows = [];
+      for (const im of state.images) {
+        if (im.has_woman === "true") continue;
+        if (isImgExcludedLive(im).excluded) continue;
+        rows.push({ "file name": im.file_name, "img link": im.img_link });
+      }
+      downloadFile("clean_kept_image_links.csv", toCSV(hdr, rows));
+      showToast(`⬇️ clean_kept_image_links.csv (${rows.length} পরিষ্কার লিংক)`);
+      return;
+    }
+
+    if (kind === "empty_live") {
+      const hdr = [
+        "source", "risk_level", "id_or_sku", "offer_id", "file_or_product", "category",
+        "total_links", "removed_woman", "remaining_after_woman",
+        "remaining_after_factory", "remaining_after_all", "backup_clean_count",
+        "backup_sample_urls", "note",
+      ];
+      const rows = computeLiveEmptyRows();
+      downloadFile("empty_products_live.csv", toCSV(hdr, rows));
+      showToast(`⬇️ empty_products_live.csv (${rows.length} সারি)`);
+    }
+  }
+
+  // ---------- Event Wiring ----------
+  function init() {
+    loadStorage();
+    $("slCompHi").value = state.slCompHi;
+    $("valCompHi").textContent = state.slCompHi.toFixed(2);
+    $("slCompMb").value = state.slCompMb;
+    $("valCompMb").textContent = state.slCompMb.toFixed(2);
+    $("slFacThr").value = state.slFacThr;
+    $("valFacThr").textContent = state.slFacThr.toFixed(2);
+
+    // File pickers + drag & drop
+    $("loadFilesBtn").onclick = () => $("csvInput").click();
+    $("landingPickBtn").onclick = () => $("csvInput").click();
+    $("csvInput").onchange = (e) => {
+      handleFiles(e.target.files);
+      e.target.value = "";
+    };
+    const landing = $("landing");
+    ["dragenter", "dragover"].forEach((ev) => {
+      document.body.addEventListener(ev, (e) => { e.preventDefault(); landing.classList.add("dragover"); });
+    });
+    ["dragleave", "drop"].forEach((ev) => {
+      document.body.addEventListener(ev, (e) => { e.preventDefault(); landing.classList.remove("dragover"); });
+    });
+    document.body.addEventListener("drop", (e) => {
+      if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) {
+        handleFiles(e.dataTransfer.files);
+      }
+    });
+
+    // Export dropdown
+    $("exportMenuBtn").onclick = (e) => {
+      e.stopPropagation();
+      $("exportDropdown").classList.toggle("open");
+    };
+    document.addEventListener("click", () => $("exportDropdown").classList.remove("open"));
+    document.querySelectorAll("[data-export]").forEach((btn) => {
+      btn.onclick = () => {
+        $("exportDropdown").classList.remove("open");
+        doExport(btn.dataset.export);
+      };
+    });
+    $("clearStorageBtn").onclick = () => {
+      if (!confirm("সেভ করা সব ম্যানুয়াল পণ্য ও ছবির সিদ্ধান্ত মুছে ফেলবেন? (আগে JSON ব্যাকআপ নিয়ে রাখা ভালো)")) return;
+      state.prodOv = {};
+      state.imgOv = {};
+      state.pPinned.clear();
+      state.iPinned.clear();
+      localStorage.removeItem(STORAGE_KEY);
+      renderAll();
+      showToast("🧹 সব ম্যানুয়াল সিদ্ধান্ত রিসেট করা হয়েছে");
+    };
+
+    // Mode bar
+    $("modeBar").onclick = (e) => {
+      const btn = e.target.closest(".mode-btn");
+      if (!btn) return;
+      state.mode = btn.dataset.mode;
+      state.pPinned.clear();
+      state.iPinned.clear();
+      renderAll();
+    };
+
+    // Product tabs & controls
+    $("prodTabs").onclick = (e) => {
+      const t = e.target.closest("[data-ptab]");
+      if (!t) return;
+      state.pTab = t.dataset.ptab;
+      state.pPage = 1;
+      state.pPinned.clear();
+      state.pSelected.clear();
+      // Auto compact eyeball view when clicking all-228-toys tab!
+      if (state.pTab === "toys_all") state.pCompact = true;
+      renderProducts();
+    };
+    $("pSearch").oninput = (e) => { state.pSearch = e.target.value; state.pPage = 1; renderProducts(); };
+    $("pCatFilter").onchange = (e) => { state.pCat = e.target.value; state.pPage = 1; renderProducts(); };
+    $("pSort").onchange = (e) => { state.pSort = e.target.value; state.pPage = 1; renderProducts(); };
+    $("pPageSize").onchange = (e) => { state.pPageSize = parseInt(e.target.value, 10) || 48; state.pPage = 1; renderProducts(); };
+    $("pCompactChk").onchange = (e) => { state.pCompact = e.target.checked; renderProducts(); };
+
+    $("slCompHi").oninput = (e) => {
+      state.slCompHi = parseFloat(e.target.value);
+      $("valCompHi").textContent = state.slCompHi.toFixed(2);
+      if (state.slCompMb > state.slCompHi) {
+        state.slCompMb = state.slCompHi;
+        $("slCompMb").value = state.slCompMb;
+        $("valCompMb").textContent = state.slCompMb.toFixed(2);
+      }
+      saveStorage();
+      renderAll();
+    };
+    $("slCompMb").oninput = (e) => {
+      state.slCompMb = parseFloat(e.target.value);
+      $("valCompMb").textContent = state.slCompMb.toFixed(2);
+      saveStorage();
+      renderAll();
+    };
+    $("slFacThr").oninput = (e) => {
+      state.slFacThr = parseFloat(e.target.value);
+      $("valFacThr").textContent = state.slFacThr.toFixed(2);
+      saveStorage();
+      renderAll();
+    };
+
+    // Product grid delegation
+    $("prodGrid").onclick = (e) => {
+      const card = e.target.closest(".pcard");
+      if (!card) return;
+      const fn = card.dataset.fn;
+      if (e.target.classList.contains("pchk")) {
+        if (e.target.checked) state.pSelected.add(fn);
+        else state.pSelected.delete(fn);
+        card.classList.toggle("selected", e.target.checked);
+        $("pSelCount").textContent = `${state.pSelected.size} সিলেক্টেড`;
+        return;
+      }
+      const pdecBtn = e.target.closest("[data-pdec]");
+      if (pdecBtn) {
+        setProdDecision(fn, pdecBtn.dataset.pdec, true);
+        renderTopBar();
+        renderProducts();
+        return;
+      }
+      if (e.target.closest("[data-open-modal]")) {
+        openProductModal(fn);
+      }
+    };
+
+    // Product bulk buttons
+    $("pSelPageBtn").onclick = () => {
+      document.querySelectorAll("#prodGrid .pcard").forEach((c) => state.pSelected.add(c.dataset.fn));
+      renderProducts();
+    };
+    $("pClearSelBtn").onclick = () => { state.pSelected.clear(); renderProducts(); };
+    const doBulkProd = (dec) => {
+      if (!state.pSelected.size) return showToast("আগে অন্তত ১টি পণ্য সিলেক্ট করুন");
+      const n = state.pSelected.size;
+      for (const fn of state.pSelected) setProdDecision(fn, dec, true);
+      state.pSelected.clear();
+      renderTopBar();
+      renderProducts();
+      showToast(`✅ ${n}টি পণ্যে প্রয়োগ হয়েছে`);
+    };
+    $("pBulkKeepBtn").onclick = () => doBulkProd("keep");
+    $("pBulkExclBtn").onclick = () => doBulkProd("exclude_product");
+    $("pBulkMaybeBtn").onclick = () => doBulkProd("maybe_review");
+    $("pBulkResetBtn").onclick = () => doBulkProd("reset");
+    $("pFlushPinBtn").onclick = () => { state.pPinned.clear(); renderProducts(); };
+
+    // Modal wiring
+    $("pmCloseBtn").onclick = closeProductModal;
+    $("prodModal").onclick = (e) => { if (e.target === $("prodModal")) closeProductModal(); };
+    $("pmPrevBtn").onclick = () => {
+      const i = state.modalProdList.indexOf(state.modalFile);
+      if (i > 0) openProductModal(state.modalProdList[i - 1]);
+    };
+    $("pmNextBtn").onclick = () => {
+      const i = state.modalProdList.indexOf(state.modalFile);
+      if (i >= 0 && i < state.modalProdList.length - 1) openProductModal(state.modalProdList[i + 1]);
+    };
+    $("pmVarChips").onclick = (e) => {
+      const b = e.target.closest("[data-vchip]");
+      if (!b) return;
+      const v = b.dataset.vchip;
+      const adding = !state.modalDraftVars.has(v);
+      if (adding) state.modalDraftVars.add(v);
+      else state.modalDraftVars.delete(v);
+      // Auto-sync images that have exact matching sku_variant_label!
+      const p = state.prodByFile.get(state.modalFile);
+      if (p) {
+        const vl = v.toLowerCase();
+        for (const im of p.images) {
+          if (im.sku_variant_label && im.sku_variant_label.toLowerCase().includes(vl)) {
+            if (adding) state.modalDraftUrls.add(im.canonical_url);
+            else state.modalDraftUrls.delete(im.canonical_url);
+          }
+        }
+      }
+      renderProductModal();
+    };
+    $("pmAddVarBtn").onclick = () => {
+      const v = $("pmCustomVarInput").value.trim();
+      if (!v) return;
+      if (!state.modalCustomVars.includes(v)) state.modalCustomVars.push(v);
+      state.modalDraftVars.add(v);
+      $("pmCustomVarInput").value = "";
+      renderProductModal();
+    };
+    $("pmSelAiVarBtn").onclick = () => {
+      const p = state.prodByFile.get(state.modalFile);
+      if (!p) return;
+      p._autoExclVars.forEach((v) => state.modalDraftVars.add(v));
+      renderProductModal();
+    };
+    $("pmClearVarBtn").onclick = () => { state.modalDraftVars.clear(); renderProductModal(); };
+    $("pmSelAiImgBtn").onclick = () => {
+      const p = state.prodByFile.get(state.modalFile);
+      if (!p) return;
+      for (const im of p.images) {
+        const ic = getEffImgComp(im);
+        if (ic.hi.length || ic.mb.length) state.modalDraftUrls.add(im.canonical_url);
+      }
+      renderProductModal();
+    };
+    $("pmSelFacImgBtn").onclick = () => {
+      const p = state.prodByFile.get(state.modalFile);
+      if (!p) return;
+      for (const im of p.images) {
+        const ft = getEffFactoryTier(im);
+        if (ft === "factory_high" || ft === "review_thumb") state.modalDraftUrls.add(im.canonical_url);
+      }
+      renderProductModal();
+    };
+    $("pmClearImgBtn").onclick = () => { state.modalDraftUrls.clear(); renderProductModal(); };
+    $("pmImgGrid").onclick = (e) => {
+      const z = e.target.closest("[data-mzoom]");
+      if (z) {
+        e.stopPropagation();
+        const p = state.prodByFile.get(state.modalFile);
+        openLightbox(z.dataset.mzoom, p ? p.images.map((x) => x.row_id) : null);
+        return;
+      }
+      const card = e.target.closest("[data-murl]");
+      if (!card) return;
+      const u = card.dataset.murl;
+      if (state.modalDraftUrls.has(u)) state.modalDraftUrls.delete(u);
+      else state.modalDraftUrls.add(u);
+      renderProductModal();
+    };
+    $("pmDecKeep").onclick = () => saveProductModal("keep");
+    $("pmDecPartial").onclick = () => saveProductModal("exclude_variants_only");
+    $("pmDecExcl").onclick = () => saveProductModal("exclude_product");
+    $("pmDecMaybe").onclick = () => saveProductModal("maybe_review");
+    $("pmDecReset").onclick = () => saveProductModal("reset");
+
+    // Image tabs & controls (Mode 2)
+    $("imgTabs").onclick = (e) => {
+      const t = e.target.closest("[data-itab]");
+      if (!t) return;
+      state.iTab = t.dataset.itab;
+      state.iPage = 1;
+      state.iPinned.clear();
+      state.iSelected.clear();
+      renderImages();
+    };
+    $("iSearch").oninput = (e) => { state.iSearch = e.target.value; state.iPage = 1; renderImages(); };
+    $("iRoleFilter").onchange = (e) => { state.iRole = e.target.value; state.iPage = 1; renderImages(); };
+    $("iSort").onchange = (e) => { state.iSort = e.target.value; state.iPage = 1; renderImages(); };
+    $("iPageSize").onchange = (e) => { state.iPageSize = parseInt(e.target.value, 10) || 80; state.iPage = 1; renderImages(); };
+
+    $("imgGrid").onclick = (e) => {
+      const card = e.target.closest(".icard");
+      if (!card) return;
+      const rid = card.dataset.rid;
+      if (e.target.classList.contains("icard-chk")) {
+        e.stopPropagation();
+        if (e.target.checked) state.iSelected.add(rid);
+        else state.iSelected.delete(rid);
+        card.classList.toggle("selected", e.target.checked);
+        $("iSelCount").textContent = `${state.iSelected.size} সিলেক্টেড`;
+        return;
+      }
+      const idec = e.target.closest("[data-idec]");
+      if (idec) {
+        const cur = state.imgOv[rid];
+        setImgDecision(rid, cur === idec.dataset.idec ? "reset" : idec.dataset.idec, true);
+        renderTopBar();
+        renderImages();
+        return;
+      }
+      const ip = e.target.closest("[data-iprod]");
+      if (ip) {
+        openProductModal(ip.dataset.iprod);
+        return;
+      }
+      if (e.target.closest("[data-lb]")) {
+        openLightbox(rid);
+      }
+    };
+
+    $("iSelPageBtn").onclick = () => {
+      document.querySelectorAll("#imgGrid .icard").forEach((c) => state.iSelected.add(c.dataset.rid));
+      renderImages();
+    };
+    $("iClearSelBtn").onclick = () => { state.iSelected.clear(); renderImages(); };
+    const doBulkImg = (dec) => {
+      if (!state.iSelected.size) return showToast("আগে অন্তত ১টি ছবি সিলেক্ট করুন");
+      const n = state.iSelected.size;
+      for (const rid of state.iSelected) setImgDecision(rid, dec, true);
+      state.iSelected.clear();
+      renderTopBar();
+      renderImages();
+      showToast(`✅ ${n}টি ছবিতে প্রয়োগ হয়েছে`);
+    };
+    $("iBulkFacBtn").onclick = () => doBulkImg("exclude_factory");
+    $("iBulkCompBtn").onclick = () => doBulkImg("exclude_compliance");
+    $("iBulkKeepBtn").onclick = () => doBulkImg("keep");
+    $("iBulkResetBtn").onclick = () => doBulkImg("reset");
+    $("iFlushPinBtn").onclick = () => { state.iPinned.clear(); renderImages(); };
+
+    $("iExclAllTabBtn").onclick = () => {
+      const list = getFilteredImages();
+      if (!list.length) return;
+      const reason = state.iTab === "comp_flagged" ? "exclude_compliance" : (state.iTab === "review_thumb" ? "exclude_review" : "exclude_factory");
+      // Quick empty-product safety preview
+      const affected = new Set(list.map((x) => x.file_name));
+      const dropIds = new Set(list.map((x) => x.row_id));
+      let wouldEmpty = 0;
+      for (const fn of affected) {
+        const p = state.prodByFile.get(fn);
+        if (!p) continue;
+        const left = p.images.filter((im) => im.has_woman !== "true" && !dropIds.has(im.row_id) && !isImgExcludedLive(im).excluded).length;
+        if (left === 0) wouldEmpty++;
+      }
+      const msg = `বর্তমান ট্যাবের সব ${list.length}টি ছবিকে "${reason}" হিসেবে বাদ মার্ক করবেন?` +
+        (wouldEmpty > 0 ? `\n\n⚠️ সতর্কতা: এতে ${wouldEmpty}টি পণ্যে ০টি ছবি বাকি থাকবে (ফাঁকা-পণ্য সেফটি ট্যাবে দেখতে পাবেন)।` : "");
+      if (!confirm(msg)) return;
+      for (const im of list) {
+        if (state.imgOv[im.row_id] === "keep") continue; // respect already-kept manual picks
+        state.imgOv[im.row_id] = reason;
+      }
+      saveStorage();
+      renderAll();
+      showToast(`⚡ ${list.length}টি ছবি বাদ মার্ক করা হয়েছে (ম্যানুয়াল 'রাখুন' অপরিবর্তিত)`);
+    };
+
+    // Empty audit filters & actions
+    document.querySelectorAll("[data-efilter]").forEach((b) => {
+      b.onclick = () => { state.eFilter = b.dataset.efilter; renderEmptyAudit(); };
+    });
+    $("emptyTbody").onclick = (e) => {
+      const om = e.target.closest("[data-open-pmodal]");
+      if (om) { openProductModal(om.dataset.openPmodal); return; }
+      const cp = e.target.closest("[data-copy-urls]");
+      if (cp) {
+        navigator.clipboard?.writeText(cp.dataset.copyUrls);
+        showToast("📋 ব্যাকআপ ছবির লিংক কপি হয়েছে");
+      }
+    };
+
+    // Lightbox buttons
+    $("lbCloseBtn").onclick = closeLightbox;
+    $("lbPrevBtn").onclick = () => { if (state.lbIdx > 0) { state.lbIdx--; renderLightbox(); } };
+    $("lbNextBtn").onclick = () => { if (state.lbIdx < state.lbList.length - 1) { state.lbIdx++; renderLightbox(); } };
+    $("lbOpenProdBtn").onclick = () => {
+      const im = state.imgById.get(state.lbList[state.lbIdx]);
+      closeLightbox();
+      if (im) openProductModal(im.file_name);
+    };
+    const lbAct = (dec) => {
+      const rid = state.lbList[state.lbIdx];
+      if (!rid) return;
+      setImgDecision(rid, dec, true);
+      renderLightbox();
+      renderTopBar();
+      if (state.mode === "images") renderImages();
+    };
+    $("lbBtnFac").onclick = () => lbAct("exclude_factory");
+    $("lbBtnComp").onclick = () => lbAct("exclude_compliance");
+    $("lbBtnKeep").onclick = () => lbAct("keep");
+    $("lbBtnReset").onclick = () => lbAct("reset");
+
+    // Keyboard shortcuts
+    document.addEventListener("keydown", (e) => {
+      if (e.target && ["INPUT", "TEXTAREA", "SELECT"].includes(e.target.tagName)) return;
+      if (!$("lightbox").classList.contains("hidden")) {
+        if (e.key === "Escape") closeLightbox();
+        else if (e.key === "ArrowLeft" && state.lbIdx > 0) { state.lbIdx--; renderLightbox(); }
+        else if (e.key === "ArrowRight" && state.lbIdx < state.lbList.length - 1) { state.lbIdx++; renderLightbox(); }
+        else if (e.key.toLowerCase() === "x") lbAct("exclude_factory");
+        else if (e.key.toLowerCase() === "c") lbAct("exclude_compliance");
+        else if (e.key.toLowerCase() === "k") lbAct("keep");
+        else if (e.key.toLowerCase() === "r") lbAct("reset");
+        else if (e.key.toLowerCase() === "p") $("lbOpenProdBtn").click();
+        return;
+      }
+      if (!$("prodModal").classList.contains("hidden")) {
+        if (e.key === "Escape") closeProductModal();
+        else if (e.key === "ArrowLeft") $("pmPrevBtn").click();
+        else if (e.key === "ArrowRight") $("pmNextBtn").click();
+      }
+    });
+  }
+
+  init();
+})();
+</script>
+</body>
+</html>
