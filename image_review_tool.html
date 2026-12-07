@@ -616,7 +616,7 @@
       <input type="file" id="csvFileInput" accept=".csv,.txt" hidden />
     </label>
 
-    <label class="btn hidden" id="mergeExtraBtn" title="ঐচ্ছিক: cleaning_report.csv বা known_women_links.csv যোগ করে মিলিয়ে নিন">
+    <label class="btn hidden" id="mergeExtraBtn" title="ঐচ্ছিক: filtered_edited.csv / manual_review_edits.csv, cleaning_report.csv বা known_women_links.csv যোগ করে মিলিয়ে নিন">
       ➕ রিপোর্ট মার্জ
       <input type="file" id="extraCsvInput" accept=".csv,.txt" hidden multiple />
     </label>
@@ -1260,6 +1260,43 @@
           }
         }
         showToast(`${fname}: ${matched}টি পূর্ব-যাচাইকৃত লিংক মিলেছে`);
+      } else if (headers.includes("has_woman") && headers.includes("has_chinese") && (headers.includes("manual_edited") || headers.includes("manual_reviewed"))) {
+        // filtered_edited.csv / manual_review_edits.csv / final_all_rows.csv
+        const byFileCanon = new Map();
+        const byCanon = new Map();
+        const onlyEdited = data.some(d => (d.manual_edited || "").trim().toLowerCase() === "true");
+        for (const d of data) {
+          const isEd = (d.manual_edited || "").trim().toLowerCase() === "true";
+          const isRev = (d.manual_reviewed || "").trim().toLowerCase() === "true";
+          if (onlyEdited && !isEd && !isRev) continue;
+          const fn = (d["file name"] || d.file_name || "").trim();
+          const canon = canonicalizeUrl(d.canonical_url || d["img link"] || d.img_link || "");
+          if (!canon) continue;
+          const entry = {
+            has_woman: (d.has_woman || "").trim(),
+            has_chinese: (d.has_chinese || "").trim(),
+            reviewed: isRev || isEd,
+            edited: isEd,
+          };
+          if (fn) byFileCanon.set(`${fn}\0${canon}`, entry);
+          if (!byCanon.has(canon) || entry.edited) byCanon.set(canon, entry);
+        }
+        const validW = new Set(["true", "false", "maybe", "child_girl"]);
+        const validC = new Set(["true", "false"]);
+        for (const r of state.rows) {
+          const hit = byFileCanon.get(`${r.file_name}\0${r.canonical_url}`) || (state.syncAlias ? byCanon.get(r.canonical_url) : null);
+          if (!hit) continue;
+          const cur = state.overrides[r.row_id] ? { ...state.overrides[r.row_id] } : {};
+          if (validW.has(hit.has_woman)) cur.has_woman = hit.has_woman;
+          if (validC.has(hit.has_chinese)) cur.has_chinese = hit.has_chinese;
+          if (hit.reviewed) cur.reviewed = true;
+          if (hit.edited) cur.edited = true;
+          state.overrides[r.row_id] = cur;
+          matched++;
+        }
+        state.pinnedIds.clear();
+        saveOverrides();
+        showToast(`${fname}: ${matched}টি ম্যানুয়াল এডিট রিস্টোর হয়েছে`);
       } else {
         showToast(`অচেনা ফরম্যাট: ${fname}`);
       }
