@@ -1323,8 +1323,17 @@ def process_csv(args: argparse.Namespace) -> None:
 
     if args.git_push:
         csv_paths = []
-        for p in (output_csv, report_path):
-            if p.is_relative_to(repo_root):
+        extra_paths: List[Path] = [output_csv, report_path]
+        # Persist the box sidecar + translation report so the next run (and PR review) can
+        # see exactly which text sat where - these are tiny text files.
+        if getattr(args, "save_boxes", False):
+            extra_paths.append(
+                Path(args.boxes_json) if args.boxes_json else (output_csv.parent / "text_boxes.json")
+            )
+        if getattr(args, "translate", False):
+            extra_paths.append(output_csv.parent / "translation_report.csv")
+        for p in extra_paths:
+            if p.exists() and p.is_relative_to(repo_root):
                 csv_paths.append(str(p.relative_to(repo_root)))
         if csv_paths:
             git_commit_and_push_batch(

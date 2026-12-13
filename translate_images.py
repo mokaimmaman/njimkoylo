@@ -86,19 +86,62 @@ def contrasting_ink(bg_rgb: Tuple[int, int, int]) -> Tuple[int, int, int]:
     return (16, 18, 24) if lum > 135 else (246, 247, 250)
 
 
-def median_bg(arr: np.ndarray, box: List[float]) -> Tuple[int, int, int]:
-    x, y, w, h = [int(round(v)) for v in box]
-    H, W = arr.shape[:2]
-    x0, y0 = max(0, x + 2), max(0, y + 2)
-    x1, y1 = min(W, x + w - 2), min(H, y + h - 2)
-    if x1 <= x0 or y1 <= y0:
-        x0, y0 = max(0, x), max(0, y)
-        x1, y1 = min(W, x + max(1, w)), min(H, y + max(1, h))
-    crop = arr[y0:y1, x0:x1].reshape(-1, 3)
+def _median_rgb(arr: np.ndarray, x0: int, y0: int, x1: int, y1: int) -> Optional[Tuple[int, int, int]]:
+    crop = arr[max(0, y0):max(0, y1), max(0, x0):max(0, x1)].reshape(-1, 3)
     if crop.size == 0:
-        return (255, 255, 255)
+        return None
     med = np.median(crop, axis=0)
     return (int(med[0]), int(med[1]), int(med[2]))
+
+
+def median_bg(arr: np.ndarray, box: List[float]) -> Tuple[int, int, int]:
+    """Background colour behind a text box.
+
+    Take the median of the OUTER RING around the box (the panel colour the text sat on)
+    rather than the interior: the interior has just been inpainted and may still hold
+    remnants of the original Latin banner (that made black-on-black text in the toy
+    prototype). Falls back to the interior when the ring is unavailable.
+    """
+    x, y, w, h = [int(round(v)) for v in box]
+    H, W = arr.shape[:2]
+    ring = max(3, int(round(min(w, h) * 0.28)))
+
+    # Build a picture of the panel around the box: a ring OUTSIDE the box only, so neither
+    # the (inpainted) interior nor the original glyphs inside can bias the colour.
+    yy, xx = np.mgrid[0:H, 0:W]
+    outside = ((xx >= x - ring) & (xx < x + w + ring) &
+               (yy >= y - ring) & (yy < y + h + ring))
+    inside = (xx >= x) & (xx < x + w) & (yy >= y) & (yy < y + h)
+    mask = outside & ~inside
+    ring_px = arr[mask]
+    if ring_px.size:
+        # dominant colour (mode after 24-level quantisation) - a leftover black banner
+        # beside the box must not drag the answer to black
+        q = (ring_px // 24 * 24).astype(np.int16)
+        keys, counts = np.unique(q, axis=0, return_counts=True)
+        dom = keys[int(np.argmax(counts))]
+        sel = ring_px[np.all(np.abs(q - dom) <= 12, axis=1)]
+        if sel.size:
+            med = np.median(sel, axis=0)
+            return (int(med[0]), int(med[1]), int(med[2]))
+        return (int(dom[0]), int(dom[1]), int(dom[2]))
+
+    inner = _median_rgb(arr, x + 2, y + 2, x + w - 2, y + h - 2)
+    if inner is not None:
+        return inner
+    return (255, 255, 255)
+
+
+def local_contrast(arr: np.ndarray, box: List[float]) -> float:
+    """Std-dev of luminance around the box: high on busy photos, low on flat panels."""
+    x, y, w, h = [int(round(v)) for v in box]
+    H, W = arr.shape[:2]
+    pad = max(4, int(round(min(w, h) * 0.4)))
+    crop = arr[max(0, y - pad):min(H, y + h + pad), max(0, x - pad):min(W, x + w + pad)]
+    if crop.size == 0:
+        return 0.0
+    lum = 0.299 * crop[..., 0] + 0.587 * crop[..., 1] + 0.114 * crop[..., 2]
+    return float(lum.std())
 
 
 def render_image(
@@ -163,9 +206,18 @@ def render_image(
         tw, th = bb[2] - bb[0], bb[3] - bb[1]
         tx = int(round(box[0] + (w - tw) / 2 - bb[0]))
         ty = int(round(box[1] + (h - th) / 2 - bb[1]))
-        item.update({"font": font.size, "bg": bg, "ink": ink, "pos": [tx, ty]})
+
+        # Busy photo background (busy = high luminance variance around the box): a plain
+        # fill can vanish, so outline the glyphs in the opposite colour.
+        busy = local_contrast(arr, box) > 38
+        outline = (246, 247, 250) if ink == (16, 18, 24) else (16, 18, 24)
+        item.update({"font": font.size, "bg": bg, "ink": ink, "pos": [tx, ty], "outline": busy})
         if not dry_run:
-            dr.text((tx, ty), en, font=font, fill=ink)
+            if busy:
+                dr.text((tx, ty), en, font=font, fill=ink,
+                        stroke_width=max(1, font.size // 11), stroke_fill=outline)
+            else:
+                dr.text((tx, ty), en, font=font, fill=ink)
             drew = True
         stat["drawn"] += 1
         stat["items"].append(item)
