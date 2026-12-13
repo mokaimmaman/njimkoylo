@@ -40,6 +40,12 @@ from urllib.parse import urlparse
 import cv2
 import numpy as np
 import requests
+
+# Optional: English overlay renderer (only needed with --translate)
+try:
+    from translate_images import render_image as translate_image_file  # type: ignore
+except Exception:  # pragma: no cover - optional dependency
+    translate_image_file = None
 from PIL import Image
 from rapidocr_onnxruntime import RapidOCR
 from tqdm import tqdm
@@ -928,6 +934,12 @@ def process_csv(args: argparse.Namespace) -> None:
                 seen.add(u)
                 unique_urls.append(u)
 
+    if getattr(args, "urls_file", ""):
+        wanted = set(json.loads(Path(args.urls_file).read_text(encoding="utf-8")))
+        before = len(unique_urls)
+        unique_urls = [u for u in unique_urls if u in wanted]
+        print(f"[Info] --urls-file: {len(unique_urls)} of {before} URLs selected")
+
     if args.limit and args.limit > 0:
         unique_urls = unique_urls[: args.limit]
 
@@ -936,7 +948,10 @@ def process_csv(args: argparse.Namespace) -> None:
 
     # Load existing manifest if resuming, invalidating any entries from pre-v2 engines or missing WebP files
     manifest: Dict[str, Dict[str, Any]] = {}
-    if args.resume and manifest_path.exists():
+    # Always reuse an existing manifest as the base for the output CSV. Without this a
+    # limited run (--urls-file / --limit) would rewrite the CSV with only those few rows
+    # cleaned and silently revert every other image URL to the original.
+    if (args.resume or getattr(args, "urls_file", "") or args.limit) and manifest_path.exists():
         try:
             raw_m = json.loads(manifest_path.read_text(encoding="utf-8"))
             for k_u, info in raw_m.items():
@@ -951,15 +966,73 @@ def process_csv(args: argparse.Namespace) -> None:
         except Exception:
             manifest = {}
 
+    # Fallback for limited runs on a fresh checkout: progress_manifest.json is not
+    # committed, but cleaning_report.csv is. Rebuild enough of the manifest from it so
+    # the regenerated CSV keeps all previously cleaned URLs instead of reverting them.
+    if not manifest and report_path.exists():
+        try:
+            with open(report_path, encoding="utf-8-sig", newline="") as f:
+                for rr in csv.DictReader(f):
+                    u = (rr.get("Original URL") or "").strip()
+                    st = (rr.get("Status") or "").strip()
+                    if not u or st not in ("cleaned", "no_chinese", "download_error"):
+                        continue
+                    rec: Dict[str, Any] = {
+                        "engine_version": ENGINE_VERSION,
+                        "status": st,
+                        "erased_texts": [t.strip() for t in (rr.get("Erased Chinese Text") or "").split(" | ") if t.strip()],
+                    }
+                    if st == "cleaned":
+                        fu = (rr.get("Final URL (jsDelivr if modified)") or "").strip()
+                        fn = fu.rsplit("/", 1)[-1] if fu else ""
+                        if not fn.endswith(".webp"):
+                            continue
+                        rec["filename"] = fn
+                        rec["new_url"] = fu
+                    if st == "download_error":
+                        rec["error"] = rr.get("Error", "")
+                        rec["new_url"] = u
+                    manifest[u] = rec
+            print(f"[Info] Rebuilt {len(manifest)} manifest entries from {report_path.name}")
+        except Exception as exc:  # pragma: no cover
+            print(f"[Warn] could not rebuild manifest from cleaning_report.csv: {exc}")
+
     try:
         rel_img_dir = image_dir.relative_to(repo_root).as_posix()
     except ValueError:
         rel_img_dir = image_dir.name
 
-    todo_urls = [
-        u for u in unique_urls
-        if u not in manifest or manifest[u].get("status") == "download_error"
-    ]
+    text_boxes: Dict[str, Dict[str, Any]] = {}
+    translated_stats: List[Dict[str, Any]] = []
+    newly_translated_files: List[str] = []
+
+    #: --save-boxes: per-image exact polygon data for each Chinese region.
+    #: Structure: {url: {"filename": str, "size": [w,h], "regions": [{text, poly, char_h, score}]}}
+    if getattr(args, "save_boxes", False):
+        box_path = Path(args.boxes_json) if args.boxes_json else (output_csv.parent / "text_boxes.json")
+        if args.resume and box_path.exists():
+            try:
+                text_boxes = json.loads(box_path.read_text(encoding="utf-8"))
+                print(f"[Info] Loaded {len(text_boxes)} text-box records from {box_path.name}")
+            except Exception:
+                text_boxes = {}
+
+    force_urls = set()
+    if getattr(args, "urls_file", ""):
+        force_urls = set(unique_urls)  # explicit list => reprocess even if already clean
+
+    if getattr(args, "translate", False):
+        # The 900 images already in cleaned-images/ have their Chinese ERASED, so OCR can
+        # no longer find the boxes. To translate we must fetch the ORIGINAL again and do
+        # erase + translate in one pass. Any URL without a saved box record is therefore
+        # reprocessed.
+        todo_urls = [u for u in unique_urls if u not in text_boxes]
+        print(f"[Info] --translate: {len(todo_urls)} URLs need an original-image re-run")
+    else:
+        todo_urls = [
+            u for u in unique_urls
+            if u in force_urls or u not in manifest or manifest[u].get("status") == "download_error"
+        ]
     print(f"[Info] Remaining URLs to process this run: {len(todo_urls)}")
 
     ocr_engine = RapidOCR()
@@ -999,6 +1072,12 @@ def process_csv(args: argparse.Namespace) -> None:
         for u, img_bgr, err in fetched:
             pbar.update(1)
             if img_bgr is None:
+                prev = manifest.get(u) or {}
+                if prev.get("status") == "cleaned" and prev.get("new_url"):
+                    # A translate re-run failed to re-download the original: keep the
+                    # already-cleaned link so the live site never regresses.
+                    print(f"[Warn] re-download failed, keeping previous cleaned link: {u[:70]}")
+                    continue
                 manifest[u] = {
                     "engine_version": ENGINE_VERSION,
                     "status": "download_error",
@@ -1035,6 +1114,47 @@ def process_csv(args: argparse.Namespace) -> None:
                     "new_url": f"{default_prefix}/{fname}",
                     "erased_texts": [r["text"] for r in regions],
                 }
+                if getattr(args, "save_boxes", False):
+                    img_h, img_w = img_bgr.shape[:2]
+                    reg_list = []
+                    for reg in regions:
+                        poly = np.asarray(reg["poly"], dtype=np.float32).reshape(-1, 2).tolist()
+                        xs = [p[0] for p in poly]; ys = [p[1] for p in poly]
+                        bw = float(max(xs) - min(xs))
+                        bh = float(max(ys) - min(ys))
+                        # char_h approximates the smaller side of the polygon (the glyph height)
+                        reg_list.append({
+                            "text": reg["text"],
+                            "poly": poly,
+                            "bbox": [float(min(xs)), float(min(ys)), bw, bh],
+                            "char_h": float(min(bw, bh)),
+                        })
+                    text_boxes[u] = {
+                        "filename": fname,
+                        "size": [int(img_w), int(img_h)],
+                        "regions": reg_list,
+                    }
+                    # --translate: write the English version right now, next to the cleaned one
+                    if getattr(args, "translate", False):
+                        if translate_image_file is None:
+                            print("[Warn] translate_images.py not importable; skipping translation.")
+                        else:
+                            tr_dir = Path(args.translate_dir) if args.translate_dir else image_dir
+                            tr_dir.mkdir(parents=True, exist_ok=True)
+                            tstat = translate_image_file(
+                                out_file,
+                                text_boxes[u],
+                                tr_dir / fname,
+                                quality=args.translate_quality,
+                            )
+                            translated_stats.append({"url": u, **{k: v for k, v in tstat.items() if k != "items"}})
+                            if tstat.get("saved"):
+                                tr_path = tr_dir / fname
+                                if tr_path.resolve() != out_file.resolve():
+                                    newly_translated_files.append(str(tr_path))
+                                # live site should show the English version, not the blank one
+                                manifest[u]["translated"] = True
+                                manifest[u]["translated_filename"] = fname
                 newly_cleaned_files.append(
                     str(out_file.relative_to(repo_root)) if out_file.is_relative_to(repo_root) else str(out_file)
                 )
@@ -1067,14 +1187,74 @@ def process_csv(args: argparse.Namespace) -> None:
         if head_sha:
             cdn_ref = head_sha
 
+    # Push the translated WebPs too (only images where English was actually drawn)
+    if getattr(args, "translate", False) and args.git_push and newly_translated_files:
+        git_commit_and_push_batch(
+            repo_root,
+            args.gh_branch,
+            list(dict.fromkeys(newly_translated_files)),
+            f"Add batch of {len(newly_translated_files)} English-translated product images",
+        )
+        head_sha = get_head_short_sha(repo_root)
+        if head_sha:
+            cdn_ref = head_sha
+
     final_prefix = f"https://cdn.jsdelivr.net/gh/{args.gh_repo}@{cdn_ref}/{rel_img_dir}"
+    if getattr(args, "translate_dir", ""):
+        try:
+            tr_rel = Path(args.translate_dir).relative_to(repo_root).as_posix()
+        except ValueError:
+            tr_rel = Path(args.translate_dir).name
+    else:
+        tr_rel = rel_img_dir  # in-place: same folder, same filename, zero extra bytes
+    translated_prefix = f"https://cdn.jsdelivr.net/gh/{args.gh_repo}@{cdn_ref}/{tr_rel}"
+
     cleaned_fnames: List[str] = []
     for u, info in manifest.items():
         if info.get("status") == "cleaned" and info.get("filename"):
-            info["new_url"] = f"{final_prefix}/{info['filename']}"
+            if info.get("translated") and info.get("translated_filename"):
+                info["new_url"] = f"{translated_prefix}/{info['translated_filename']}"
+            else:
+                info["new_url"] = f"{final_prefix}/{info['filename']}"
             cleaned_fnames.append(info["filename"])
 
     manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    # Write the exact-polygon sidecar for English-overlay rendering (--save-boxes)
+    if getattr(args, "save_boxes", False):
+        box_path = Path(args.boxes_json) if args.boxes_json else (output_csv.parent / "text_boxes.json")
+        box_path.parent.mkdir(parents=True, exist_ok=True)
+        box_path.write_text(json.dumps(text_boxes, ensure_ascii=False, indent=1), encoding="utf-8")
+        total_regs = sum(len(v.get("regions", [])) for v in text_boxes.values())
+        print(f"[Info] Saved exact text boxes: {len(text_boxes)} images, {total_regs} regions -> {box_path}")
+
+    # Translation summary + report (--translate)
+    if getattr(args, "translate", False):
+        tr_dir = Path(args.translate_dir) if args.translate_dir else image_dir
+        drawn = sum(int(st.get("drawn", 0)) for st in translated_stats)
+        trans = sum(int(st.get("translated", 0)) for st in translated_stats)
+        ws = sum(int(st.get("skipped_wholesale", 0)) for st in translated_stats)
+        unk = sum(int(st.get("skipped_unknown", 0)) for st in translated_stats)
+        print("\n[Translate] ================================")
+        print(f"[Translate] Images written      : {len(newly_translated_files)}/{len(translated_stats)}")
+        print(f"[Translate] English drawn       : {drawn}")
+        print(f"[Translate] Translated regions  : {trans}")
+        print(f"[Translate] Wholesale (erased)  : {ws}")
+        print(f"[Translate] Unknown (left blank): {unk}")
+        print(f"[Translate] Output folder       : {tr_dir}")
+        print("[Translate] ================================")
+        if translated_stats:
+            rep = (output_csv.parent / "translation_report.csv")
+            with open(rep, "w", encoding="utf-8-sig", newline="") as fh:
+                w = csv.writer(fh)
+                w.writerow(["Original URL", "Filename", "Regions", "Translated", "Drawn",
+                            "Wholesale (erased)", "Unknown (blank)", "Saved"])
+                for st in translated_stats:
+                    w.writerow([st.get("url", ""), Path(st.get("dst", "")).name,
+                                st.get("regions", 0), st.get("translated", 0), st.get("drawn", 0),
+                                st.get("skipped_wholesale", 0), st.get("skipped_unknown", 0),
+                                "yes" if st.get("saved") else "no"])
+            print(f"[Translate] Report -> {rep}")
 
     replaced_cells = 0
     untouched_cells = 0
@@ -1098,18 +1278,48 @@ def process_csv(args: argparse.Namespace) -> None:
         writer.writeheader()
         writer.writerows(out_rows)
 
+    # Merge report rows so a limited run does not wipe the history of the other images.
+    prev_rows: Dict[str, List[str]] = {}
+    limited_run = bool(getattr(args, "urls_file", "")) or bool(args.limit)
+    if limited_run and report_path.exists():
+        try:
+            with open(report_path, encoding="utf-8-sig", newline="") as f:
+                for rr in csv.DictReader(f):
+                    key = (rr.get("Original URL") or "").strip()
+                    if key:
+                        prev_rows[key] = rr
+        except Exception:
+            prev_rows = {}
+
+    run_keys = set(unique_urls)
+    merged_rows: List[List[str]] = []
+    for u in unique_urls:
+        info = manifest.get(u, {})
+        merged_rows.append([
+            u,
+            info.get("status", "unprocessed"),
+            info.get("new_url", u),
+            " | ".join(info.get("erased_texts", [])),
+            info.get("error", ""),
+        ])
+    if prev_rows:
+        for key, rr in prev_rows.items():
+            if key in run_keys:
+                continue
+            merged_rows.append([
+                key,
+                rr.get("Status", ""),
+                rr.get("Final URL (jsDelivr if modified)", key),
+                rr.get("Erased Chinese Text", ""),
+                rr.get("Error", ""),
+            ])
+
     with open(report_path, "w", encoding="utf-8-sig", newline="") as f:
         rw = csv.writer(f)
         rw.writerow(["Original URL", "Status", "Final URL (jsDelivr if modified)", "Erased Chinese Text", "Error"])
-        for u in unique_urls:
-            info = manifest.get(u, {})
-            rw.writerow([
-                u,
-                info.get("status", "unprocessed"),
-                info.get("new_url", u),
-                " | ".join(info.get("erased_texts", [])),
-                info.get("error", ""),
-            ])
+        rw.writerows(merged_rows)
+    print(f"[Info] Cleaning report: {len(merged_rows)} rows ({len(unique_urls)} this run"
+          + (f", {len(merged_rows) - len(unique_urls)} preserved)" if prev_rows else ")"))
 
     if args.git_push:
         csv_paths = []
@@ -1125,21 +1335,53 @@ def process_csv(args: argparse.Namespace) -> None:
             )
         best_effort_purge_jsdelivr(args.gh_repo, args.gh_branch, rel_img_dir, cleaned_fnames)
 
-    cleaned_unique = sum(1 for u in unique_urls if manifest.get(u, {}).get("status") == "cleaned")
+    this_run = set(todo_urls)
+    cleaned_unique = sum(
+        1 for u in unique_urls
+        if manifest.get(u, {}).get("status") == "cleaned" and u in this_run
+    )
+    already_cleaned = sum(
+        1 for u in unique_urls
+        if manifest.get(u, {}).get("status") == "cleaned" and u not in this_run
+    )
     no_zh_unique = sum(1 for u in unique_urls if manifest.get(u, {}).get("status") == "no_chinese")
     err_unique = sum(1 for u in unique_urls if manifest.get(u, {}).get("status") == "download_error")
     total_webp_mb = sum(p.stat().st_size for p in image_dir.glob("*.webp")) / (1024 * 1024)
+
+    # jsDelivr serves individual GitHub files regardless of repo size, but when it falls
+    # back to downloading the whole repository it enforces a 50 MB limit. Keep an eye on it.
+    def _tree_mb(root: Path) -> float:
+        total = 0
+        for f in root.rglob("*"):
+            if f.is_file() and ".git" not in f.parts:
+                try:
+                    total += f.stat().st_size
+                except OSError:
+                    pass
+        return total / (1024 * 1024)
+
+    repo_mb = _tree_mb(repo_root)
+    budget_state = "OK" if repo_mb < 45 else ("TIGHT" if repo_mb < 50 else "OVER")
 
     print("\n" + "=" * 68)
     print("SUMMARY (v2 Surrounding-Color & WebP <50MB Engine)")
     print("=" * 68)
     print(f"Total unique URLs inspected : {len(unique_urls)}")
     print(f"  - Cleaned (had Chinese)   : {cleaned_unique}  --> replaced with jsDelivr WebP link")
+    if already_cleaned:
+        print(f"  - Already cleaned earlier : {already_cleaned}  --> link kept from progress manifest")
+    translated_n = sum(1 for u in unique_urls if manifest.get(u, {}).get("translated"))
+    if translated_n:
+        print(f"  - English translated      : {translated_n}  --> cleaned image now shows English")
     print(f"  - Untouched (no Chinese)  : {no_zh_unique}  --> original link preserved")
     print(f"  - Download errors         : {err_unique}")
     print(f"CSV image cells replaced    : {replaced_cells}")
     print(f"CSV image cells unchanged   : {untouched_cells}")
-    print(f"Total cleaned-images/ size  : {total_webp_mb:.2f} MB (jsDelivr limit: 50.00 MB)")
+    print(f"Total cleaned-images/ size  : {total_webp_mb:.2f} MB")
+    print(f"Repository working tree     : {repo_mb:.2f} MB / 50.00 MB jsDelivr fallback budget  [{budget_state}]")
+    if budget_state != "OK":
+        print("::warning::Repository is close to or over jsDelivr's 50 MB fallback limit. "
+              "Individual files still serve, but uncached requests can return 403.")
     print(f"jsDelivr CDN ref used       : @{cdn_ref}")
     print(f"Updated CSV saved to        : {output_csv}")
     print(f"Audit report saved to       : {report_path}")
@@ -1192,6 +1434,33 @@ def parse_args() -> argparse.Namespace:
         help="Inpainting backend for Tier-3 textured photo strokes: auto (LaMa on GPU/CPU), lama, or opencv",
     )
     p.add_argument(
+        "--save-boxes",
+        action="store_true",
+        help="Save exact Chinese-text polygons to output/text_boxes.json (needed for English overlay)",
+    )
+    p.add_argument(
+        "--boxes-json",
+        default="",
+        help="Where to save text_boxes.json (default: <output dir>/text_boxes.json)",
+    )
+    p.add_argument(
+        "--translate",
+        action="store_true",
+        help="Also render English translations into the erased text boxes (implies --save-boxes)",
+    )
+    p.add_argument(
+        "--translate-dir",
+        default="",
+        help="Output folder for translated WebP images (default: overwrite cleaned-images in place, "
+             "which keeps the repo inside jsDelivr's 50 MB limit)",
+    )
+    p.add_argument(
+        "--translate-quality",
+        type=int,
+        default=82,
+        help="WebP quality for translated images (default 82)",
+    )
+    p.add_argument(
         "--workers",
         type=int,
         default=12,
@@ -1235,6 +1504,11 @@ def parse_args() -> argparse.Namespace:
         help="Optional max number of unique URLs to process (0 = all)",
     )
     p.add_argument(
+        "--urls-file",
+        default="",
+        help="Optional JSON file with an explicit list of image URLs to process (prototype runs)",
+    )
+    p.add_argument(
         "--resume",
         action="store_true",
         default=True,
@@ -1258,7 +1532,10 @@ def parse_args() -> argparse.Namespace:
         default=200,
         help="Number of cleaned images per git push batch when --git-push is enabled (default: 200)",
     )
-    return p.parse_args()
+    args = p.parse_args()
+    if getattr(args, "translate", False):
+        args.save_boxes = True  # translation needs the boxes
+    return args
 
 
 if __name__ == "__main__":

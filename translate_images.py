@@ -1,0 +1,269 @@
+#!/usr/bin/env python3
+"""
+translate_images.py — চীনা লেখার জায়গায় ইংরেজি বসাও (OCR-বাক্স ভিত্তিক, নিখুঁত)
+================================================================================
+
+কীভাবে কাজ করে
+---------------
+``remove_chinese_text.py --save-boxes`` যে ``text_boxes.json`` বানায়, তাতে **প্রতিটি
+ছবির প্রতিটি চীনা লেখার** সঠিক পলিগন/বাক্স/লেখা থাকে। এই স্ক্রিপ্ট সেই ডেটা
+ব্যবহার করে:
+
+1. প্রতিটি লেখা **অভিধানে** খোঁজে (`dictionary.py`)
+2. **wholesale/promo** হলে (``None``) → কিছু আঁকে না (জায়গা ফাঁকা থাকে) ✅
+3. **পণ্যের বৈশিষ্ট্য** হলে ইংরেজি আঁকে:
+   - বাক্সের মাপ অনুযায়ী **ফন্ট অটো-ফিট** (DejaVuSans-Bold)
+   - ব্যাকগ্রাউন্ডের উজ্জ্বলতা দেখে **কালো/সাদা** লেখা
+   - বাক্সের ভেতরে **কেন্দ্রে** বসায়
+4. নতুন WebP সেভ করে: ``translated-images/img_<sha>.webp``
+
+ব্যবহার
+-------
+::
+
+    python3 translate_images.py \\
+        --boxes output/text_boxes.json \\
+        --image-dir cleaned-images \\
+        --out-dir translated-images
+
+    # শুধু ১০টি ছবি টেস্ট করতে
+    python3 translate_images.py --boxes output/text_boxes.json --limit 10
+
+    # কেবল সাদৃশ্য যাচাই — আঁকা ছবি না, প্রতিটি সিদ্ধান্ত দেখাও
+    python3 translate_images.py --boxes output/text_boxes.json --dry-run
+"""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import json
+import pathlib
+import sys
+from typing import Any, Dict, List, Optional, Tuple
+
+import numpy as np
+from PIL import Image, ImageDraw, ImageFont
+
+# অভিধান একই ফোল্ডারে
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+try:
+    import audit_translate_dict as D  # type: ignore
+except ImportError:
+    import dictionary as D  # type: ignore
+
+FONT_SEARCH = [
+    "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+    "/usr/share/fonts/truetype/noto/NotoSans-Bold.ttf",
+    "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
+]
+
+
+def find_font() -> str:
+    for p in FONT_SEARCH:
+        if pathlib.Path(p).is_file():
+            return p
+    raise FileNotFoundError("কোনো বোল্ড sans-serif ফন্ট পাওয়া যায়নি — apt install fonts-dejavu")
+
+
+def fit_font(draw: ImageDraw.ImageDraw, text: str, max_w: int, max_h: int, max_px: int = 48) -> Tuple[ImageFont.FreeTypeFont, tuple]:
+    """বাক্সে সবচেয়ে বড় যে ফন্ট আঁটে সেটা বেছে নাও (ন্যূনতম ৭px)।"""
+    font_path = find_font()
+    pad = max(2, int(0.06 * min(max_w, max_h)))  # breathing room, never overflow the box
+    aw, ah = max(1, max_w - 2 * pad), max(1, max_h - 2 * pad)
+    for size in range(min(ah, max_px), 6, -1):
+        f = ImageFont.truetype(font_path, size)
+        bb = draw.textbbox((0, 0), text, font=f)
+        if (bb[2] - bb[0]) <= aw and (bb[3] - bb[1]) <= ah:
+            return f, bb
+    f = ImageFont.truetype(font_path, 7)
+    return f, draw.textbbox((0, 0), text, font=f)
+
+
+def contrasting_ink(bg_rgb: Tuple[int, int, int]) -> Tuple[int, int, int]:
+    """উজ্জ্বল বাক্সে কালো, অন্ধকারে সাদা।"""
+    lum = 0.299 * bg_rgb[0] + 0.587 * bg_rgb[1] + 0.114 * bg_rgb[2]
+    return (16, 18, 24) if lum > 135 else (246, 247, 250)
+
+
+def median_bg(arr: np.ndarray, box: List[float]) -> Tuple[int, int, int]:
+    x, y, w, h = [int(round(v)) for v in box]
+    H, W = arr.shape[:2]
+    x0, y0 = max(0, x + 2), max(0, y + 2)
+    x1, y1 = min(W, x + w - 2), min(H, y + h - 2)
+    if x1 <= x0 or y1 <= y0:
+        x0, y0 = max(0, x), max(0, y)
+        x1, y1 = min(W, x + max(1, w)), min(H, y + max(1, h))
+    crop = arr[y0:y1, x0:x1].reshape(-1, 3)
+    if crop.size == 0:
+        return (255, 255, 255)
+    med = np.median(crop, axis=0)
+    return (int(med[0]), int(med[1]), int(med[2]))
+
+
+def render_image(
+    src: pathlib.Path,
+    record: Dict[str, Any],
+    dst: pathlib.Path,
+    quality: int = 82,
+    min_conf: float = 0.55,
+    dry_run: bool = False,
+) -> Dict[str, Any]:
+    """একটি ছবিতে সব অনুবাদ বসাও; বিস্তারিত লগ ফেরত দাও।"""
+    stat = {
+        "src": str(src),
+        "dst": str(dst),
+        "regions": len(record.get("regions", [])),
+        "translated": 0,
+        "skipped_wholesale": 0,
+        "skipped_unknown": 0,
+        "drawn": 0,
+        "too_small": 0,
+        "items": [],
+    }
+    if not src.is_file():
+        stat["error"] = "src_missing"
+        return stat
+
+    im = Image.open(src).convert("RGB")
+    arr = np.asarray(im)
+    dr = ImageDraw.Draw(im)
+    drew = False
+
+    for reg in record.get("regions", []):
+        zh = (reg.get("text") or "").strip()
+        if not zh:
+            continue
+        en = D.translate(zh)
+        box = reg.get("bbox") or [0, 0, 0, 0]
+        item = {"zh": zh, "en": en, "box": box}
+
+        if en is None:
+            if D.is_wholesale(zh):
+                stat["skipped_wholesale"] += 1
+                item["why"] = "wholesale (erase only)"
+            else:
+                stat["skipped_unknown"] += 1
+                item["why"] = "unknown (erase only)"
+            stat["items"].append(item)
+            continue
+
+        stat["translated"] += 1
+        w, h = int(round(box[2])), int(round(box[3]))
+        # খুব ছোট বাক্সে লেখা আঁকলে অপাঠ্য — বাদ দিই
+        if w < 22 or h < 10:
+            stat["too_small"] += 1
+            item["why"] = "box too small"
+            stat["items"].append(item)
+            continue
+
+        font, bb = fit_font(dr, en, w, h)
+        bg = median_bg(arr, box)
+        ink = contrasting_ink(bg)
+        tw, th = bb[2] - bb[0], bb[3] - bb[1]
+        tx = int(round(box[0] + (w - tw) / 2 - bb[0]))
+        ty = int(round(box[1] + (h - th) / 2 - bb[1]))
+        item.update({"font": font.size, "bg": bg, "ink": ink, "pos": [tx, ty]})
+        if not dry_run:
+            dr.text((tx, ty), en, font=font, fill=ink)
+            drew = True
+        stat["drawn"] += 1
+        stat["items"].append(item)
+
+    if not dry_run:
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        if drew:
+            im.save(dst, "WEBP", quality=quality, method=4)
+            stat["saved"] = True
+        else:
+            stat["saved"] = False
+    return stat
+
+
+def main(argv: Optional[List[str]] = None) -> int:
+    ap = argparse.ArgumentParser(description="Render English into cleaned-image text boxes")
+    ap.add_argument("--boxes", required=True, help="text_boxes.json from --save-boxes")
+    ap.add_argument("--image-dir", default="cleaned-images", help="folder with cleaned WebP files")
+    ap.add_argument("--out-dir", default="translated-images", help="output folder for translated WebP")
+    ap.add_argument("--limit", type=int, default=0, help="only first N images (0 = all)")
+    ap.add_argument("--quality", type=int, default=82, help="WebP quality (default 82)")
+    ap.add_argument("--dry-run", action="store_true", help="log decisions, write nothing")
+    ap.add_argument("--report", default="", help="CSV report path (default <out-dir>/translation_report.csv)")
+    ap.add_argument("--json-report", default="", help="JSON report path")
+    args = ap.parse_args(argv)
+
+    box_path = pathlib.Path(args.boxes)
+    if not box_path.is_file():
+        print(f"❌ text_boxes.json পাওয়া যায়নি: {box_path}", file=sys.stderr)
+        print("   আগে চালান: python3 remove_chinese_text.py --save-boxes ...", file=sys.stderr)
+        return 2
+
+    boxes: Dict[str, Dict[str, Any]] = json.loads(box_path.read_text(encoding="utf-8"))
+    items = sorted(boxes.items())
+    if args.limit > 0:
+        items = items[: args.limit]
+
+    img_dir = pathlib.Path(args.image_dir)
+    out_dir = pathlib.Path(args.out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    stats: List[Dict[str, Any]] = []
+    for url, rec in items:
+        fname = rec.get("filename") or ""
+        src = img_dir / fname
+        dst = out_dir / fname
+        st = render_image(src, rec, dst, quality=args.quality, dry_run=args.dry_run)
+        st["url"] = url
+        stats.append(st)
+        print(
+            f"  {fname[:34]:34s} regions={st['regions']:2d} "
+            f"en={st['translated']:2d} drawn={st['drawn']:2d} "
+            f"ws={st['skipped_wholesale']:2d} unk={st['skipped_unknown']:2d}"
+            + ("  [DRY]" if args.dry_run else "")
+        )
+
+    # সারসংক্ষেপ
+    tot_reg = sum(s["regions"] for s in stats)
+    tot_drawn = sum(s["drawn"] for s in stats)
+    tot_ws = sum(s["skipped_wholesale"] for s in stats)
+    tot_unk = sum(s["skipped_unknown"] for s in stats)
+    saved = sum(1 for s in stats if s.get("saved"))
+    print("\n" + "=" * 66)
+    print(f"ছবি        : {len(stats)}  (সেভ হয়েছে: {saved})")
+    print(f"মোট লেখা    : {tot_reg}")
+    print(f"ইংরেজি আঁকা : {tot_drawn}")
+    print(f"wholesale   : {tot_ws}  (শুধু মুছে ফেলা, কিছু আঁকা হয়নি)")
+    print(f"অজানা       : {tot_unk}  (অভিধানে নেই — ফাঁকা রাখা হয়েছে)")
+    print(f"সেভ লোকেশন : {out_dir}")
+    print("=" * 66)
+
+    # রিপোর্ট
+    rep_path = pathlib.Path(args.report) if args.report else (out_dir / "translation_report.csv")
+    rep_path.parent.mkdir(parents=True, exist_ok=True)
+    with rep_path.open("w", encoding="utf-8-sig", newline="") as fh:
+        wr = csv.writer(fh)
+        wr.writerow(["image", "original_url", "chinese", "english", "box", "font", "drawn", "reason"])
+        for s in stats:
+            for it in s["items"]:
+                wr.writerow([
+                    pathlib.Path(s["src"]).name,
+                    s.get("url", ""),
+                    it["zh"], it.get("en") or "",
+                    ",".join(f"{v:.0f}" for v in it.get("box", [])),
+                    it.get("font", ""),
+                    "yes" if it.get("pos") else "no",
+                    it.get("why", ""),
+                ])
+    print(f"রিপোর্ট -> {rep_path}")
+
+    if args.json_report:
+        pathlib.Path(args.json_report).write_text(
+            json.dumps(stats, ensure_ascii=False, indent=1), encoding="utf-8"
+        )
+        print(f"JSON -> {args.json_report}")
+
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
