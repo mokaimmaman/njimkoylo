@@ -1,0 +1,175 @@
+name: Apply Audit Decisions to products.csv
+
+# আপনার অডিট সিদ্ধান্ত (data/audit_decisions.csv) data/products.csv-এ প্রয়োগ করে
+# ওয়েবসাইট আপডেট করে। একবার Run workflow চাপলেই হবে — কোনো ডাউনলোড লাগে না।
+#
+# কী করে:
+#   1. build_products_csv.py চালায় (decisions সহ)
+#      → exclude_product პণ্য বাদ, exclude_variants_only-এর ছবি কাটা
+#      → keep/clean অপরিবর্তিত
+#   2. ফাঁকা (০ ছবি) পণ্য যাচাই — থাকলে job fail (নিরাপত্তা জাল)
+#   3. আগের products.csv-এর ব্যাকআপ রাখে
+#   4. পরিবর্তন থাকলে data/products.csv commit+push (products.html লাইভ আপডেট)
+#
+# নিরাপদ: dry_run=true দিলে কিছুই commit হবে না, শুধু কত বদলাবে দেখাবে।
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Dry run — শুধু কত বদলাবে দেখাও, কিছু লিখো/commit করো না"
+        type: boolean
+        required: false
+        default: false
+      decisions_file:
+        description: "সিদ্ধান্ত ফাইল (default data/audit_decisions.csv)"
+        type: string
+        required: false
+        default: "data/audit_decisions.csv"
+      allow_empty_products:
+        description: "০ ছবি পণ্য থাকলেও commit করতে দাও (⚠️ বিপজ্জনক — সাধারণত false)"
+        type: boolean
+        required: false
+        default: false
+
+permissions:
+  contents: write
+
+env:
+  PYTHONUNBUFFERED: "1"
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Verify decisions file exists
+        run: |
+          if [ ! -f "${{ inputs.decisions_file }}" ]; then
+            echo "::error::Decisions file not found: ${{ inputs.decisions_file }}"
+            echo "Upload it first (data/audit_decisions.csv) or change the input."
+            exit 1
+          fi
+          python3 - <<'PY'
+          import csv, collections, sys
+          path = "${{ inputs.decisions_file }}"
+          rows = list(csv.DictReader(open(path, encoding="utf-8-sig", newline="")))
+          c = collections.Counter((r.get("final_decision") or "").strip() for r in rows)
+          print(f"rows={len(rows)}")
+          for k, v in sorted(c.items()):
+              print(f"  {k or '(blank)':24s} {v}")
+          if not rows:
+              sys.exit("empty decisions file")
+          PY
+
+      - name: Backup current products.csv
+        run: |
+          mkdir -p audit_work
+          cp data/products.csv audit_work/products.csv.before
+          echo "backup -> audit_work/products.csv.before ($(wc -c < data/products.csv) bytes)"
+
+      - name: Rebuild products.csv WITH audit decisions
+        run: |
+          python3 build_products_csv.py \
+            --input data/three_groups_products.csv \
+            --output data/products.csv \
+            --decisions "${{ inputs.decisions_file }}" \
+            | tee audit_work/build_log.txt
+          echo "---"
+          wc -l data/products.csv
+
+      - name: Safety check — no empty (0-image) products
+        run: |
+          python3 - <<'PY'
+          import csv, os, sys
+          rows = list(csv.DictReader(open("data/products.csv", encoding="utf-8-sig", newline="")))
+          empty = [r for r in rows if not (r.get("Image 1") or "").strip()]
+          total_images = sum(
+              1 for r in rows for i in range(1, 6) if (r.get(f"Image {i}") or "").strip()
+          )
+          print(f"products={len(rows)}  images={total_images}  empty={len(empty)}")
+          if empty:
+              for r in empty[:20]:
+                  print(f"  ⚠️ EMPTY: {r.get('SKU')} — {r.get('Product Name','')[:60]}")
+              if "${{ inputs.allow_empty_products }}" == "true":
+                  print("::warning::empty products allowed by input; committing anyway")
+              else:
+                  sys.exit(
+                      f"{len(empty)} product(s) would have zero images. "
+                      "Set allow_empty_products=true to override, or fix the decisions and re-run."
+                  )
+
+          # Verify every manual drop is gone is not possible here (needs offers) —
+          # build_products_csv.py prints those counts in build_log.txt.
+          for line in open("audit_work/build_log.txt", encoding="utf-8"):
+              if "audit decisions applied" in line or "-> products dropped" in line or "-> images trimmed" in line:
+                  print(line.rstrip())
+          PY
+
+      - name: Show diff summary
+        run: |
+          git --no-pager diff --stat -- data/products.csv || true
+          python3 - <<'PY'
+          import csv, sys
+          sys.path.insert(0, ".")
+          from sku_codec import decode
+
+          def load(path):
+              rows = list(csv.DictReader(open(path, encoding="utf-8-sig", newline="")))
+              return {decode(r["SKU"]): r for r in rows if r.get("SKU")}
+
+          before = load("audit_work/products.csv.before")
+          after = load("data/products.csv")
+          removed = set(before) - set(after)
+          added = set(after) - set(before)
+          print(f"before={len(before)} after={len(after)} removed={len(removed)} added={len(added)}")
+          for pid in list(removed)[:10]:
+              print(f"  - {pid} {before[pid].get('Product Name','')[:60]}")
+          if added:
+              print("::error::Unexpectedly ADDED products — decisions should never add products")
+              for pid in list(added)[:10]:
+                  print(f"  + {pid}")
+              sys.exit(1)
+          PY
+
+      - name: Commit and push updated products.csv
+        if: ${{ inputs.dry_run == false }}
+        run: |
+          set -e
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git diff --quiet -- data/products.csv; then
+            echo "data/products.csv unchanged — nothing to commit."
+            exit 0
+          fi
+          git add data/products.csv
+          DROPPED="$(grep -oP '(?<=-> products dropped  : )\d+' audit_work/build_log.txt || echo '?')"
+          TRIMMED="$(grep -oP '(?<=-> images trimmed    : )\d+' audit_work/build_log.txt || echo '?')"
+          git commit -m "Apply audit decisions -> data/products.csv (dropped ${DROPPED}, trimmed ${TRIMMED})
+
+          Source: ${{ inputs.decisions_file }}
+          Rules: v2 (soft labels never drop a product; manual corrections locked)
+          Safety: 0 empty-image products verified before commit."
+          git push
+          echo "✅ Pushed. products.html will pick this up on next load."
+
+      - name: Upload before/after artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: products-csv-before-after
+          path: |
+            audit_work/products.csv.before
+            audit_work/build_log.txt
+            data/products.csv
+          retention-days: 14
