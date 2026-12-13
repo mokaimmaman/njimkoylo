@@ -1,0 +1,11 @@
+# Prototype scratch: rendered outputs, debug overlays, downloaded images, pycache
+out/
+out2/
+out3/
+dbg/
+src/
+src2/
+__pycache__/
+*.webp
+*.json
+!meta.json

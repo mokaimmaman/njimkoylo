@@ -18,3 +18,10 @@ pip install simple-lama-inpainting || echo "[Info] simple-lama-inpainting skippe
 # 3. Ensure headless OpenCV replaces GUI opencv-python pulled transitively by rapidocr-onnxruntime / simple-lama-inpainting
 pip uninstall -y opencv-python opencv-python-headless || true
 pip install --no-cache-dir opencv-python-headless
+
+# 4. Bot ফন্ট (অনুবাদ আঁকার জন্য) — translate_images.py ব্যবহার করে
+if command -v apt-get >/dev/null 2>&1; then
+    sudo apt-get install -y -qq fonts-dejavu-core fonts-dejavu-extra || \
+    apt-get install -y -qq fonts-dejavu-core fonts-dejavu-extra || \
+    echo "[Info] DejaVu font install skipped; translate_images.py will look for alternatives."
+fi

@@ -40,6 +40,12 @@ from urllib.parse import urlparse
 import cv2
 import numpy as np
 import requests
+
+# Optional: English overlay renderer (only needed with --translate)
+try:
+    from translate_images import render_image as translate_image_file  # type: ignore
+except Exception:  # pragma: no cover - optional dependency
+    translate_image_file = None
 from PIL import Image
 from rapidocr_onnxruntime import RapidOCR
 from tqdm import tqdm
@@ -928,6 +934,12 @@ def process_csv(args: argparse.Namespace) -> None:
                 seen.add(u)
                 unique_urls.append(u)
 
+    if getattr(args, "urls_file", ""):
+        wanted = set(json.loads(Path(args.urls_file).read_text(encoding="utf-8")))
+        before = len(unique_urls)
+        unique_urls = [u for u in unique_urls if u in wanted]
+        print(f"[Info] --urls-file: {len(unique_urls)} of {before} URLs selected")
+
     if args.limit and args.limit > 0:
         unique_urls = unique_urls[: args.limit]
 
@@ -986,6 +998,19 @@ def process_csv(args: argparse.Namespace) -> None:
         return u, img, err
 
     newly_cleaned_files: List[str] = []
+    #: --save-boxes: per-image exact polygon data for each Chinese region.
+    #: Structure: {url: {"filename": str, "size": [w,h], "regions": [{text, poly, char_h, score}]}}
+    text_boxes: Dict[str, Dict[str, Any]] = {}
+    translated_stats: List[Dict[str, Any]] = []
+    newly_translated_files: List[str] = []
+    if getattr(args, "save_boxes", False):
+        box_path = Path(args.boxes_json) if args.boxes_json else (output_csv.parent / "text_boxes.json")
+        if args.resume and box_path.exists():
+            try:
+                text_boxes = json.loads(box_path.read_text(encoding="utf-8"))
+                print(f"[Info] Resumed {len(text_boxes)} text-box records from {box_path.name}")
+            except Exception:
+                text_boxes = {}
     default_prefix = f"https://cdn.jsdelivr.net/gh/{args.gh_repo}@{args.gh_branch}/{rel_img_dir}"
 
     chunk_size = max(16, args.workers * 4)
@@ -1035,6 +1060,45 @@ def process_csv(args: argparse.Namespace) -> None:
                     "new_url": f"{default_prefix}/{fname}",
                     "erased_texts": [r["text"] for r in regions],
                 }
+                if getattr(args, "save_boxes", False):
+                    img_h, img_w = img_bgr.shape[:2]
+                    reg_list = []
+                    for reg in regions:
+                        poly = np.asarray(reg["poly"], dtype=np.float32).reshape(-1, 2).tolist()
+                        xs = [p[0] for p in poly]; ys = [p[1] for p in poly]
+                        bw = float(max(xs) - min(xs))
+                        bh = float(max(ys) - min(ys))
+                        # char_h approximates the smaller side of the polygon (the glyph height)
+                        reg_list.append({
+                            "text": reg["text"],
+                            "poly": poly,
+                            "bbox": [float(min(xs)), float(min(ys)), bw, bh],
+                            "char_h": float(min(bw, bh)),
+                        })
+                    text_boxes[u] = {
+                        "filename": fname,
+                        "size": [int(img_w), int(img_h)],
+                        "regions": reg_list,
+                    }
+                    # --translate: write the English version right now, next to the cleaned one
+                    if getattr(args, "translate", False):
+                        if translate_image_file is None:
+                            print("[Warn] translate_images.py not importable; skipping translation.")
+                        else:
+                            tr_dir = Path(args.translate_dir)
+                            tr_dir.mkdir(parents=True, exist_ok=True)
+                            tstat = translate_image_file(
+                                out_file,
+                                text_boxes[u],
+                                tr_dir / fname,
+                                quality=args.translate_quality,
+                            )
+                            translated_stats.append({"url": u, **{k: v for k, v in tstat.items() if k != "items"}})
+                            if tstat.get("saved"):
+                                newly_translated_files.append(str(tr_dir / fname))
+                                # live site should show the English version, not the blank one
+                                manifest[u]["translated"] = True
+                                manifest[u]["translated_filename"] = fname
                 newly_cleaned_files.append(
                     str(out_file.relative_to(repo_root)) if out_file.is_relative_to(repo_root) else str(out_file)
                 )
@@ -1067,14 +1131,71 @@ def process_csv(args: argparse.Namespace) -> None:
         if head_sha:
             cdn_ref = head_sha
 
+    # Push the translated WebPs too (only images where English was actually drawn)
+    if getattr(args, "translate", False) and args.git_push and newly_translated_files:
+        git_commit_and_push_batch(
+            repo_root,
+            args.gh_branch,
+            list(dict.fromkeys(newly_translated_files)),
+            f"Add batch of {len(newly_translated_files)} English-translated product images",
+        )
+        head_sha = get_head_short_sha(repo_root)
+        if head_sha:
+            cdn_ref = head_sha
+
     final_prefix = f"https://cdn.jsdelivr.net/gh/{args.gh_repo}@{cdn_ref}/{rel_img_dir}"
+    try:
+        tr_rel = Path(args.translate_dir).relative_to(repo_root).as_posix()
+    except (ValueError, AttributeError):
+        tr_rel = Path(getattr(args, "translate_dir", "translated-images")).name
+    translated_prefix = f"https://cdn.jsdelivr.net/gh/{args.gh_repo}@{cdn_ref}/{tr_rel}"
+
     cleaned_fnames: List[str] = []
     for u, info in manifest.items():
         if info.get("status") == "cleaned" and info.get("filename"):
-            info["new_url"] = f"{final_prefix}/{info['filename']}"
+            if info.get("translated") and info.get("translated_filename"):
+                info["new_url"] = f"{translated_prefix}/{info['translated_filename']}"
+            else:
+                info["new_url"] = f"{final_prefix}/{info['filename']}"
             cleaned_fnames.append(info["filename"])
 
     manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    # Write the exact-polygon sidecar for English-overlay rendering (--save-boxes)
+    if getattr(args, "save_boxes", False):
+        box_path = Path(args.boxes_json) if args.boxes_json else (output_csv.parent / "text_boxes.json")
+        box_path.parent.mkdir(parents=True, exist_ok=True)
+        box_path.write_text(json.dumps(text_boxes, ensure_ascii=False, indent=1), encoding="utf-8")
+        total_regs = sum(len(v.get("regions", [])) for v in text_boxes.values())
+        print(f"[Info] Saved exact text boxes: {len(text_boxes)} images, {total_regs} regions -> {box_path}")
+
+    # Translation summary + report (--translate)
+    if getattr(args, "translate", False):
+        tr_dir = Path(args.translate_dir)
+        drawn = sum(int(st.get("drawn", 0)) for st in translated_stats)
+        trans = sum(int(st.get("translated", 0)) for st in translated_stats)
+        ws = sum(int(st.get("skipped_wholesale", 0)) for st in translated_stats)
+        unk = sum(int(st.get("skipped_unknown", 0)) for st in translated_stats)
+        print("\n[Translate] ================================")
+        print(f"[Translate] Images written      : {len(newly_translated_files)}/{len(translated_stats)}")
+        print(f"[Translate] English drawn       : {drawn}")
+        print(f"[Translate] Translated regions  : {trans}")
+        print(f"[Translate] Wholesale (erased)  : {ws}")
+        print(f"[Translate] Unknown (left blank): {unk}")
+        print(f"[Translate] Output folder       : {tr_dir}")
+        print("[Translate] ================================")
+        if translated_stats:
+            rep = (output_csv.parent / "translation_report.csv")
+            with open(rep, "w", encoding="utf-8-sig", newline="") as fh:
+                w = csv.writer(fh)
+                w.writerow(["Original URL", "Filename", "Regions", "Translated", "Drawn",
+                            "Wholesale (erased)", "Unknown (blank)", "Saved"])
+                for st in translated_stats:
+                    w.writerow([st.get("url", ""), Path(st.get("dst", "")).name,
+                                st.get("regions", 0), st.get("translated", 0), st.get("drawn", 0),
+                                st.get("skipped_wholesale", 0), st.get("skipped_unknown", 0),
+                                "yes" if st.get("saved") else "no"])
+            print(f"[Translate] Report -> {rep}")
 
     replaced_cells = 0
     untouched_cells = 0
@@ -1192,6 +1313,32 @@ def parse_args() -> argparse.Namespace:
         help="Inpainting backend for Tier-3 textured photo strokes: auto (LaMa on GPU/CPU), lama, or opencv",
     )
     p.add_argument(
+        "--save-boxes",
+        action="store_true",
+        help="Save exact Chinese-text polygons to output/text_boxes.json (needed for English overlay)",
+    )
+    p.add_argument(
+        "--boxes-json",
+        default="",
+        help="Where to save text_boxes.json (default: <output dir>/text_boxes.json)",
+    )
+    p.add_argument(
+        "--translate",
+        action="store_true",
+        help="Also render English translations into the erased text boxes (implies --save-boxes)",
+    )
+    p.add_argument(
+        "--translate-dir",
+        default="translated-images",
+        help="Output folder for translated WebP images when --translate is set",
+    )
+    p.add_argument(
+        "--translate-quality",
+        type=int,
+        default=82,
+        help="WebP quality for translated images (default 82)",
+    )
+    p.add_argument(
         "--workers",
         type=int,
         default=12,
@@ -1235,6 +1382,11 @@ def parse_args() -> argparse.Namespace:
         help="Optional max number of unique URLs to process (0 = all)",
     )
     p.add_argument(
+        "--urls-file",
+        default="",
+        help="Optional JSON file with an explicit list of image URLs to process (prototype runs)",
+    )
+    p.add_argument(
         "--resume",
         action="store_true",
         default=True,
@@ -1258,7 +1410,10 @@ def parse_args() -> argparse.Namespace:
         default=200,
         help="Number of cleaned images per git push batch when --git-push is enabled (default: 200)",
     )
-    return p.parse_args()
+    args = p.parse_args()
+    if getattr(args, "translate", False):
+        args.save_boxes = True  # translation needs the boxes
+    return args
 
 
 if __name__ == "__main__":

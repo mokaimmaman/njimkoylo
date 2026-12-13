@@ -1,0 +1,127 @@
+name: Clean Chinese Text + Translate to English
+
+# এক Action-এ দুই কাজ:
+#   1️⃣ চীনা লেখা মুছে ফেলা (image এর ভেতরে)
+#   2️⃣ একই জায়গায় ইংরেজি অনুবাদ বসানো (dictionary থেকে, কোনো API নয়)
+#
+# ফলাফল:
+#   cleaned-images/     — চীনা মুছে ফেলা ছবি
+#   translated-images/  — ইংরেজি বসানো ছবি (live site এটাই দেখাবে)
+#   output/text_boxes.json — প্রতিটি লেখার সঠিক বাক্স
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "prototype = ১০টি নির্দিষ্ট ছবি | full = সব ছবি"
+        type: choice
+        required: true
+        default: "prototype"
+        options:
+          - prototype
+          - full
+      limit:
+        description: "শুধু প্রথম N ছবি (0 = সব) — টেস্টের জন্য 10 দিন"
+        type: string
+        required: false
+        default: "0"
+      quality:
+        description: "WebP quality (default 82)"
+        type: string
+        required: false
+        default: "82"
+      inpainter:
+        description: "Inpainting backend"
+        type: choice
+        required: false
+        default: "auto"
+        options: [auto, opencv, lama]
+      gh_branch:
+        description: "Branch name for jsDelivr links and git push"
+        type: string
+        required: false
+        default: "main"
+
+permissions:
+  contents: write
+
+env:
+  PYTHONUNBUFFERED: "1"
+
+jobs:
+  erase-and-translate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.gh_branch }}
+          fetch-depth: 1
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install OCR + inpainting + fonts
+        run: |
+          chmod +x setup_env.sh
+          ./setup_env.sh
+          sudo apt-get install -y -qq fonts-dejavu-core fonts-dejavu-extra
+
+      - name: Configure Git author
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - name: Erase Chinese + render English translations
+        run: |
+          set -euo pipefail
+          set -euo pipefail
+          LIMIT_ARG=""
+          if [ "${{ inputs.limit }}" != "0" ] && [ -n "${{ inputs.limit }}" ]; then
+            LIMIT_ARG="--limit ${{ inputs.limit }}"
+          fi
+          SELECT_ARG=""
+          RESUME_ARG="--resume"
+          if [ "${{ inputs.mode }}" = "prototype" ]; then
+            SELECT_ARG="--urls-file proto/proto_urls.json"
+            RESUME_ARG="--no-resume"
+            echo "🧪 PROTOTYPE MODE — ১০টি নির্দিষ্ট ছবি"
+          else
+            echo "🚀 FULL MODE — সব ছবি"
+          fi
+          python3 remove_chinese_text.py \
+            --input data/three_groups_products.csv \
+            --output output/three_groups_products_cleaned.csv \
+            --image-dir cleaned-images \
+            --repo-root . \
+            --gh-repo mokaimmaman/njimkoylo \
+            --gh-branch "${{ inputs.gh_branch }}" \
+            --inpainter "${{ inputs.inpainter }}" \
+            --translate \
+            --translate-dir translated-images \
+            --translate-quality "${{ inputs.quality }}" \
+            --save-boxes \
+            --boxes-json output/text_boxes.json \
+            --workers 16 \
+            --git-push \
+            --push-batch-size 200 \
+            $RESUME_ARG \
+            $SELECT_ARG \
+            $LIMIT_ARG
+
+      - name: Upload artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cleaned-and-translated-images
+          path: |
+            output/text_boxes.json
+            output/three_groups_products_cleaned.csv
+            output/cleaning_report.csv
+            output/translation_report.csv
+            translated-images/*.webp
+          retention-days: 30
