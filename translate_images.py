@@ -66,18 +66,58 @@ def find_font() -> str:
     raise FileNotFoundError("কোনো বোল্ড sans-serif ফন্ট পাওয়া যায়নি — apt install fonts-dejavu")
 
 
-def fit_font(draw: ImageDraw.ImageDraw, text: str, max_w: int, max_h: int, max_px: int = 48) -> Tuple[ImageFont.FreeTypeFont, tuple]:
-    """বাক্সে সবচেয়ে বড় যে ফন্ট আঁটে সেটা বেছে নাও (ন্যূনতম ৭px)।"""
+def _wrap(text: str, lines_wanted: int) -> List[str]:
+    """Split an English string into `lines_wanted` roughly equal word groups."""
+    words = text.split()
+    if lines_wanted <= 1 or len(words) <= 1:
+        return [text]
+    per = max(1, (len(words) + lines_wanted - 1) // lines_wanted)
+    out = [" ".join(words[i:i + per]) for i in range(0, len(words), per)]
+    return out
+
+
+def layout_font(
+    draw: ImageDraw.ImageDraw, text: str, max_w: int, max_h: int, max_px: int = 48
+) -> Tuple[ImageFont.FreeTypeFont, List[str], int, int]:
+    """Largest readable font for the box, wrapping onto 1-3 lines when that helps.
+
+    A long English label in a short OCR box (e.g. 'Waterproof rating' in 83x20 px)
+    cannot fit on one line and used to shrink to 7 px - unreadable. Wrapping lets the
+    glyphs stay large. Returns (font, lines, text_w, text_h).
+    """
     font_path = find_font()
-    pad = max(2, int(0.06 * min(max_w, max_h)))  # breathing room, never overflow the box
+    pad = max(2, int(0.06 * min(max_w, max_h)))
     aw, ah = max(1, max_w - 2 * pad), max(1, max_h - 2 * pad)
-    for size in range(min(ah, max_px), 6, -1):
-        f = ImageFont.truetype(font_path, size)
-        bb = draw.textbbox((0, 0), text, font=f)
-        if (bb[2] - bb[0]) <= aw and (bb[3] - bb[1]) <= ah:
-            return f, bb
+    words = text.split()
+
+    best = None  # (size, font, lines, w, h)
+    for n_lines in (1, 2, 3):
+        if n_lines > len(words):
+            break
+        lines = _wrap(text, n_lines)
+        gap = 1
+        for size in range(min(int(ah / max(1, n_lines)) + 4, max_px), 6, -1):
+            f = ImageFont.truetype(font_path, size)
+            widths, height = [], 0
+            for ln in lines:
+                bb = draw.textbbox((0, 0), ln, font=f)
+                widths.append(bb[2] - bb[0])
+                height += bb[3] - bb[1] + gap
+            height -= gap
+            if max(widths) <= aw and height <= ah:
+                if best is None or size > best[0]:
+                    best = (size, f, lines, max(widths), height)
+                break
+        # a one-line fit is only beaten by a wrap if the wrap is meaningfully bigger
+        if best and n_lines == 1 and best[0] >= 10:
+            break
+
+    if best:
+        return best[1], best[2], best[3], best[4]
+
     f = ImageFont.truetype(font_path, 7)
-    return f, draw.textbbox((0, 0), text, font=f)
+    bb = draw.textbbox((0, 0), text, font=f)
+    return f, [text], bb[2] - bb[0], bb[3] - bb[1]
 
 
 def contrasting_ink(bg_rgb: Tuple[int, int, int]) -> Tuple[int, int, int]:
@@ -232,25 +272,40 @@ def render_image(
             item["why"] = "box too small"
             stat["items"].append(item)
             continue
+        # a legibility floor: below 9 px the label is noise, and leaving the area blank
+        # looks far better than a smudge
+        if layout_font(ImageDraw.Draw(Image.new("RGB", (8, 8))), en, w, h)[0].size < 9:
+            stat["too_small"] += 1
+            item["why"] = "would be <9px (left blank)"
+            stat["items"].append(item)
+            continue
 
-        font, bb = fit_font(dr, en, w, h)
+        font, lines, tw, th = layout_font(dr, en, w, h)
         bg = median_bg(arr, box)
         ink = contrasting_ink(bg)
-        tw, th = bb[2] - bb[0], bb[3] - bb[1]
-        tx = int(round(box[0] + (w - tw) / 2 - bb[0]))
-        ty = int(round(box[1] + (h - th) / 2 - bb[1]))
+
+        # centre the whole block (1-3 lines) inside the original OCR box
+        gap = max(1, font.size // 8)
+        block_h = th + gap * (len(lines) - 1)
+        cursor_y = box[1] + (h - block_h) / 2.0
+        text_w = max(dr.textbbox((0, 0), ln, font=font)[2] for ln in lines)
 
         # Busy photo background (busy = high luminance variance around the box): a plain
         # fill can vanish, so outline the glyphs in the opposite colour.
         busy = local_contrast(arr, box) > 38
         outline = (246, 247, 250) if ink == (16, 18, 24) else (16, 18, 24)
-        item.update({"font": font.size, "bg": bg, "ink": ink, "pos": [tx, ty], "outline": busy})
+        item.update({"font": font.size, "lines": lines, "bg": bg, "ink": ink, "outline": busy})
         if not dry_run:
-            if busy:
-                dr.text((tx, ty), en, font=font, fill=ink,
-                        stroke_width=max(1, font.size // 11), stroke_fill=outline)
-            else:
-                dr.text((tx, ty), en, font=font, fill=ink)
+            for ln in lines:
+                bb = dr.textbbox((0, 0), ln, font=font)
+                lx = int(round(box[0] + (w - (bb[2] - bb[0])) / 2 - bb[0]))
+                ly = int(round(cursor_y - bb[1]))
+                if busy:
+                    dr.text((lx, ly), ln, font=font, fill=ink,
+                            stroke_width=max(1, font.size // 11), stroke_fill=outline)
+                else:
+                    dr.text((lx, ly), ln, font=font, fill=ink)
+                cursor_y += (bb[3] - bb[1]) + gap
             drew = True
         stat["drawn"] += 1
         stat["items"].append(item)
