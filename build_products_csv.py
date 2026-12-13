@@ -308,6 +308,93 @@ def first_id(raw_ids: str) -> str:
     return ""
 
 
+# ---------------------------------------------------------------- decisions
+#: আপনার অডিট সিদ্ধান্ত — ``audit_product_decisions.csv`` (অথবা ``data/audit_decisions.csv``)
+DECISIONS_CSV = ROOT / "data" / "audit_decisions.csv"
+
+
+#: সিদ্ধান্তের কঠোরতা — বড় সংখ্যা = বেশি কঠোর
+_SEVERITY = {
+    "clean": 0,
+    "keep": 0,
+    "maybe_review": 1,
+    "exclude_variants_only": 2,
+    "exclude_product": 3,
+}
+
+
+def _severity(rec: dict) -> int:
+    return _SEVERITY.get((rec or {}).get("decision", ""), 0)
+
+
+def load_decisions(path: pathlib.Path) -> dict:
+    """``offer_id``/``file name`` → সিদ্ধান্ত।
+
+    রিটার্ন::
+
+        {
+          "by_offer": {offer_id: {"decision":..., "excluded_urls":[...], "excluded_variants":[...]}},
+          "by_name":  {norm_name(title): {same}},
+          "stats": {...}
+        }
+
+    ``keep`` মানে পণ্য যেমন আছে তেমনই থাকবে (auto-তে বাদ চাইলেও বাদ নয়)।
+    ``exclude_product`` মানে পুরো পণ্য বাদ। ``exclude_variants_only`` মানে
+    শুধু ``excluded_urls``-এর ছবি বাদ।
+    """
+    out = {"by_offer": {}, "by_name": {}, "stats": {"rows": 0, "usable": 0}}
+    if not path.is_file():
+        out["stats"]["missing"] = str(path)
+        return out
+
+    def _split(raw: str) -> list:
+        if not raw:
+            return []
+        parts = re.split(r"\s*(?:\|\||\|)\s*", raw.strip())
+        return [x.strip() for x in parts if x.strip()]
+
+    with path.open(encoding="utf-8-sig", newline="") as fh:
+        for r in csv.DictReader(fh):
+            out["stats"]["rows"] += 1
+            decision = (r.get("final_decision") or "").strip()
+            if not decision:
+                continue
+            rec = {
+                "decision": decision,
+                "excluded_urls": _split(r.get("excluded_image_urls", "")),
+                "excluded_variants": _split(r.get("excluded_variants", "")),
+                "note": (r.get("note") or "").strip(),
+            }
+            offer = (r.get("offer_id") or "").strip()
+            if offer:
+                prev = out["by_offer"].get(offer)
+                # একই offer-এ একাধিক সারি → সবচেয়ে কঠোর সিদ্ধান্ত জেতে
+                if prev is None or _severity(rec) > _severity(prev):
+                    out["by_offer"][offer] = rec
+            nm = norm_name(r.get("title_en") or "")
+            if nm and len(nm) > 8:
+                out["by_name"].setdefault(nm, rec)
+            out["stats"]["usable"] += 1
+    return out
+
+
+def decision_for(decisions: dict, pid: str, name: str) -> dict | None:
+    """প্রথমে ``offer_id``/``pid``, তারপর নাম দিয়ে সিদ্ধান্ত খোঁজে।"""
+    rec = decisions["by_offer"].get(str(pid))
+    if rec:
+        return rec
+    # name fallback (normalize)
+    nm = norm_name(name)
+    if nm:
+        rec = decisions["by_name"].get(nm)
+    return rec
+
+
+def _url_key(u: str) -> str:
+    """তুলনার জন্য ছবির URL থেকে basename (query বাদ)।"""
+    return (u or "").split("?")[0].rsplit("/", 1)[-1].lower()
+
+
 def selling_price(source_price: float) -> float:
     """বিক্রয় মূল্য: ছোট পণ্যে $1, বড় পণ্যে ২০% (পুরনো product.html-এর মতোই)।"""
     if source_price < PRICE_SMALL_LIMIT:
@@ -320,7 +407,7 @@ def matches(name: str, needle: str) -> bool:
 
 
 # ---------------------------------------------------------------- build
-def build_rows(src_csv: Path = SRC_CSV) -> tuple[list[dict], dict]:
+def build_rows(src_csv: Path = SRC_CSV, decisions: dict | None = None) -> tuple[list[dict], dict]:
     with src_csv.open(encoding="utf-8-sig", newline="") as fh:
         reader = csv.DictReader(fh)
         source_rows = list(reader)
@@ -334,6 +421,11 @@ def build_rows(src_csv: Path = SRC_CSV) -> tuple[list[dict], dict]:
         "removed_images": [],
         "kept_columns": kept_columns,
         "dropped_columns": [c for c in source_fields if c in DROP_COLUMNS],
+        "decisions_applied": 0,
+        "decisions_dropped": 0,
+        "decisions_trimmed": 0,
+        "decisions_kept": 0,
+        "decisions_no_url_match": 0,
     }
 
     rows: list[dict] = []
@@ -366,6 +458,38 @@ def build_rows(src_csv: Path = SRC_CSV) -> tuple[list[dict], dict]:
         images = [u for i, u in enumerate(images) if i not in drop_idx and u]
         if drop_idx:
             stats["removed_images"].append((name, sorted(i + 1 for i in drop_idx)))
+
+        # ---- অডিট সিদ্ধান্ত প্রয়োগ -------------------------------------
+        if decisions:
+            rec = decision_for(decisions, pid, name)
+            if rec:
+                dec = rec["decision"]
+                if dec == "exclude_product":
+                    stats["removed_products"].append(f"{name} (audit: exclude_product)")
+                    stats["decisions_dropped"] += 1
+                    stats["decisions_applied"] += 1
+                    continue
+                if dec in ("exclude_variants_only", "maybe_review"):
+                    excl_keys = {_url_key(u) for u in rec["excluded_urls"]}
+                    if excl_keys:
+                        kept = [u for u in images if _url_key(u) not in excl_keys]
+                        if len(kept) != len(images):
+                            if not kept:
+                                # সব ছবি বাদ পড়ে যাবে — পণ্য ফাঁকা, তাই চুপচাপ না রেখে তুলে দিই
+                                stats["decisions_no_url_match"] += 1
+                                stats["decisions_applied"] += 1
+                                # পণ্য থাকবে কিন্তু ছবি ছাড়া? না — নিরাপদ: ছবি আগের মতোই রাখি
+                                stats["decisions_trimmed"] += 0
+                            else:
+                                images = kept
+                                stats["decisions_trimmed"] += 1
+                                stats["removed_images"].append(
+                                    (name, f"audit trim {len(excl_keys)} urls")
+                                )
+                    stats["decisions_applied"] += 1
+                elif dec in ("keep", "clean"):
+                    stats["decisions_kept"] += 1
+                    stats["decisions_applied"] += 1
 
         src_min = float(raw.get("Source Price Min (USD)") or 0)
         src_max = float(raw.get("Source Price Max (USD)") or 0) or src_min
@@ -421,6 +545,9 @@ def report(rows: list[dict], stats: dict) -> None:
     for name in stats["removed_products"]:
         print(f"    - {name}")
     print(f"images dropped         : {len(stats['removed_images'])}")
+    print(f"audit decisions applied: {stats.get('decisions_applied', 0)}")
+    print(f"  -> products dropped  : {stats.get('decisions_dropped', 0)}")
+    print(f"  -> images trimmed    : {stats.get('decisions_trimmed', 0)}")
     for name, idx in stats["removed_images"]:
         print(f"    - {name[:52]:<52} images {idx}")
     print(f"kept rows              : {len(rows)}")
@@ -445,9 +572,26 @@ def main() -> None:
     p.add_argument("--input", default=str(SRC_CSV), help="source CSV (default: data/three_groups_products.csv)")
     p.add_argument("--output", default=str(OUT_CSV), help="output CSV (default: data/products.csv)")
     p.add_argument("--check", action="store_true", help="শুধু সারাংশ দেখাও, ফাইল লিখো না")
+    p.add_argument(
+        "--decisions",
+        default=str(DECISIONS_CSV),
+        help="অডিট সিদ্ধান্ত CSV (default data/audit_decisions.csv; খালি = অক্ষম)",
+    )
+    p.add_argument(
+        "--no-decisions",
+        action="store_true",
+        help="সিদ্ধান্ত প্রয়োগ না করে শুধু কাঁচা ডেটা থেকে বানাও (পুরোনো আচরণ)",
+    )
     args = p.parse_args()
 
-    rows, stats = build_rows(Path(args.input))
+    decisions = None
+    if not args.no_decisions and args.decisions:
+        decisions = load_decisions(Path(args.decisions))
+        print(
+            f"decisions: {decisions['stats'].get('usable', 0)} usable rows "
+            f"from {args.decisions}"
+        )
+    rows, stats = build_rows(Path(args.input), decisions=decisions)
     report(rows, stats)
     if not args.check:
         write_csv(rows, Path(args.output))
