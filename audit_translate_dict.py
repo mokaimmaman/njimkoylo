@@ -14,6 +14,14 @@ WHOLESALE_TOKENS = [
     '公司','有限公司','厂','商行','贸易','电子商务','经营','服务','合作','洽谈','下单',
     '超级工厂','实力商家','诚信经营','服务至上','专业生产','一站式','资质齐全','可开发票','开票',
     '年','第','月产量','台','设备','员工','车间','生产线','起批','最低',
+    # shipping / promo / factory talk seen in the 900-image corpus
+    '发货','速发','直发','隔天发','次日达','快发','现打现发','发货快','极速发货','当天发',
+    '仓库','仓直发','深圳仓','包邮','物流','快递','配送','运费',
+    '速发','出样','快速出样','来图','来样','来图来样','开发','研发','制造','生产','加工',
+    '代加工','OEM','ODM','贴牌','中性包装','英文包装','中英文包装','可提供','可入商超','商超',
+    '发票','增值税','开票','可开发票','评估','开发板','代理商','授权','经销','分销',
+    '专注','专业','专家','实力','厂家直供','直供','厂供','直销价','出厂价','优惠','特价',
+    '丰富','齐全','选配','可配','大量','充足','稳定','长期','多年','经验',
 ]
 
 FEATURE_TO_EN = {
@@ -67,6 +75,37 @@ FEATURE_TO_EN = {
     # === misc ===
     '3D打印':'3D printing','一体成型':'One-piece','立体光效':'3D light effect','幻彩':'Colorful',
     '智能':'Smart','静音':'Quiet','省电':'Power saving','升级':'Upgraded',
+    # === size / spec labels (short, always safe to translate) ===
+    '尺寸':'Size','产品尺寸':'Product size','机身尺寸约':'Body size approx.','机身尺寸':'Body size',
+    '宽：':'Width: ', '宽':'Width','高：':'Height: ','高':'Height','长：':'Length: ','长':'Length',
+    '厚度':'Thickness','重量':'Weight','产品重量':'Product weight','净重':'Net weight','毛重':'Gross weight',
+    '型号：':'Model: ','型号':'Model','产品型号：':'Model: ','产品型号':'Model','规格':'Spec',
+    '规格齐全':'Full spec range','装箱规格：':'Carton spec: ','箱子规格：':'Carton spec: ',
+    '材质':'Material','优质材质':'Premium material','树脂材质':'Resin material',
+    '颜色':'Colour','颜色款式':'Colours & styles','颜色多样':'Many colours','多款多色':'Many styles & colours',
+    '多尺寸可选':'Multiple sizes','全尺寸':'Full size range','大尺寸':'Large size','N折大尺寸':'N-fold large size',
+    '包装':'Packaging','精美包装':'Gift packaging','包装规格':'Packaging spec',
+    # === more product features ===
+    '超大':'Extra large','大功率':'High power','强吸力':'Strong suction','保温':'Insulated',
+    '经典款':'Classic model','全新':'Brand new','环保':'Eco-friendly','可连发':'Continuous fire',
+    '强劲连发':'Strong continuous fire','快速发射':'Fast firing','连发':'Continuous fire',
+    '大容量':'Large capacity','大容量水箱':'Large water tank','快拆':'Quick release','加大':'Enlarged',
+    '加粗':'Thickened','省时':'Saves time','不粘':'Non-stick','坚固耐摔':'Shock resistant',
+    '伸缩顺畅':'Smooth telescopic','多国语言':'Multi-language','多语言':'Multi-language',
+    '电量显示':'Battery display','数显':'Digital display','一键':'One-touch','一键操作':'One-touch control',
+    '全身水洗':'Fully washable','防水':'Waterproof','可拆洗':'Removable & washable','可折叠':'Foldable',
+    '伸缩':'Telescopic','调节':'Adjustable','可调节':'Adjustable','折叠':'Foldable','便携':'Portable',
+    '轻便':'Lightweight','耐磨':'Wear resistant','防摔':'Drop resistant','耐用':'Durable',
+    '长续航':'Long battery life','续航':'Battery life','充电':'Rechargeable','快充':'Fast charge',
+    '无线':'Wireless','有线':'Wired','静音设计':'Quiet design','低噪音':'Low noise',
+    '高颜值':'Stylish','高硼硅玻璃':'Borosilicate glass','玻璃':'Glass','不锈钢':'Stainless steel',
+    '硅胶':'Silicone','硅胶厨具':'Silicone utensils','合金车模':'Alloy car model',
+    '系列':'Series','套装':'Set','组合':'Combo','礼包':'Gift pack','亲子互动':'Parent-child play',
+    '安全':'Safe','无毒':'Non-toxic','易清洗':'Easy to clean','易清洁':'Easy to clean',
+    '自动':'Automatic','手动':'Manual','定时':'Timer','预约':'Preset','速热':'Fast heat',
+    '恒温':'Constant temperature','加热':'Heating','制冷':'Cooling','便携式':'Portable',
+    '多功能一体':'All-in-one','适用':'Suitable for','通用':'Universal','专用':'Dedicated',
+    '配件':'Accessories','替换装':'Refill','耗材':'Consumables','原装':'Original',
 }
 
 def translate(zh: str):
