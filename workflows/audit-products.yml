@@ -61,6 +61,24 @@ on:
         type: boolean
         required: false
         default: false
+      rules:
+        description: "Decision rule set: v2 (recommended: soft labels never drop a product + your manual corrections locked) | v1 (old, noisy)"
+        type: choice
+        required: false
+        default: "v2"
+        options:
+          - v2
+          - v1
+      decisions_csv:
+        description: "Your manual decisions file (locks every product you already decided) — default data/audit_decisions.csv"
+        type: string
+        required: false
+        default: "data/audit_decisions.csv"
+      hard_ratio:
+        description: "v2 only: fraction of images with hard labels (blind box / trading cards) needed to drop a whole product (default 0.70)"
+        type: string
+        required: false
+        default: "0.70"
 
 permissions:
   contents: write
@@ -309,7 +327,10 @@ jobs:
             --products-csv data/products.csv \
             --three-groups-csv data/three_groups_products.csv \
             --known-women data/known_women_links.csv \
-            --manual-edits data/manual_review_edits.csv
+            --manual-edits data/manual_review_edits.csv \
+            --rules "${{ inputs.rules }}" \
+            --decisions-csv "${{ inputs.decisions_csv }}" \
+            --hard-ratio "${{ inputs.hard_ratio }}"
 
           if [ -f "product_audit_tool.html" ]; then
             cp product_audit_tool.html audit_work/bundle/product_audit_tool.html
@@ -448,7 +469,10 @@ jobs:
             --products-csv data/products.csv \
             --three-groups-csv data/three_groups_products.csv \
             --known-women data/known_women_links.csv \
-            --manual-edits data/manual_review_edits.csv
+            --manual-edits data/manual_review_edits.csv \
+            --rules "${{ inputs.rules }}" \
+            --decisions-csv "${{ inputs.decisions_csv }}" \
+            --hard-ratio "${{ inputs.hard_ratio }}"
 
           if [ -f "product_audit_tool.html" ]; then
             cp product_audit_tool.html audit_work/bundle/product_audit_tool.html

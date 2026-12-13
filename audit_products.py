@@ -93,6 +93,7 @@ DEFAULT_CLEANING_REPORT = "output/cleaning_report.csv"
 DEFAULT_PRODUCTS_CSV = "data/products.csv"
 DEFAULT_THREE_GROUPS_CSV = "output/three_groups_products_cleaned.csv"
 DEFAULT_HTML_ARCHIVE = "html.7z"
+DEFAULT_DECISIONS_CSV = "data/audit_decisions.csv"
 
 COCO_AUDIT_CLASSES: Dict[int, str] = {
     0: "person",
@@ -2365,11 +2366,13 @@ def cmd_merge(args: argparse.Namespace) -> None:
             "statue_doll_max": f"{max_scores['statue_doll']:.4f}",
             "human_print_max": f"{max_scores['human_print_product']:.4f}",
             "cards_gambling_max": f"{max_scores['cards_gambling']:.4f}",
-            "flags_high": ",".join(p_flags_hi),
-            "flags_maybe": ",".join(p_flags_mb),
-            "is_edu_card": "true" if pm.get("is_edu_card") else "false",
-            "suggested_action": suggested,
-            "reasons": " | ".join(p_reasons)[:450],
+                    "flags_high": ",".join(p_flags_hi),
+                    "flags_maybe": ",".join(p_flags_mb),
+                    "is_edu_card": "true" if pm.get("is_edu_card") else "false",
+                    "suggested_action": suggested,
+                    # v1 সিদ্ধান্তalis রেখে দিই যাতে তুলনা করা যায়
+                    "suggested_action_v1": suggested,
+                    "reasons": " | ".join(p_reasons)[:450],
             "total_variants": len(pm.get("variants_list") or []),
             "all_variants": " || ".join((pm.get("variants_list") or [])[:80]),
             "excluded_variants": " || ".join(excl_variants[:30]),
@@ -2413,6 +2416,81 @@ def cmd_merge(args: argparse.Namespace) -> None:
                 "backup_sample_urls": "",
                 "note": ", ".join(parts_note) if parts_note else "কম ছবি",
             })
+
+    # ------------------------------------------------------------------
+    # v2 সিদ্ধান্ত (নতুন নিয়ম): soft লেবেল কখনো বাদ নয় + ম্যানুয়াল লক
+    # ------------------------------------------------------------------
+    v2_stats: Dict[str, Any] = {}
+    if getattr(args, "rules", "v1") == "v2":
+        import audit_rules as ar  # লোকাল ইমপোর্ট — v1 ব্যবহারে কোনো প্রভাব নেই
+
+        locked = ar.ManualLock.load(args.decisions_csv)
+        by_offer: Dict[str, List[Dict[str, Any]]] = {}
+        for im in image_rows:
+            o = str(im.get("offer_id") or "").strip()
+            if o:
+                by_offer.setdefault(o, []).append(im)
+
+        changed = 0
+        v2_changes: List[Dict[str, Any]] = []
+        for p in prod_rows_out:
+            offer = str(p.get("offer_id") or "").strip()
+            pm_row = prod_meta.get(p["file name"], {}) or {}
+            d = ar.decide_product_v2(
+                offer_id=offer,
+                file_name=p["file name"],
+                title_en=p.get("title_en", ""),
+                title_zh=p.get("title_zh", ""),
+                image_rows=by_offer.get(offer, []),
+                title_hits=pm_row.get("title_hits") or {},
+                variant_hits=pm_row.get("variant_hits") or {},
+                is_edu_card=str(p.get("is_edu_card", "false")) == "true",
+                manual_lock=locked,
+                hard_ratio_exclude=float(getattr(args, "hard_ratio", 0.70)),
+            )
+            old = p.get("suggested_action", "")
+            new = d["decision"]
+            if old != new:
+                changed += 1
+                v2_changes.append(
+                    {"file name": p["file name"], "offer_id": offer, "title": p.get("title_en", ""),
+                     "v1": old, "v2": new, "why": " | ".join(d["reasons"])}
+                )
+            p["suggested_action_v2"] = new
+            p["v2_reasons"] = " | ".join(d["reasons"])[:450]
+            p["v2_is_manual"] = "true" if d["is_manual"] else "false"
+            p["v2_hard_ratio"] = f"{d['hard_ratio']:.4f}"
+            p["v2_soft_count"] = str(d["soft_count"])
+            p["v2_empty_risk"] = "true" if d["empty_risk"] else "false"
+            if d["excluded_urls"]:
+                p["excluded_image_urls"] = " | ".join(d["excluded_urls"][:30])
+            if d["excluded_variants"]:
+                p["excluded_variants"] = " || ".join(d["excluded_variants"][:30])
+            # v2 = চূড়ান্ত সিদ্ধান্ত
+            p["suggested_action"] = new
+
+        # ম্যানুয়াল লক কভারেজ মাপা
+        all_keys = {str(p.get("offer_id") or "").strip() for p in prod_rows_out}
+        all_keys |= {p["file name"] for p in prod_rows_out}
+        lock_hit = len([o for o in locked.offers() if o in all_keys])
+        v2_stats = {
+            "rules": "v2",
+            "manual_locked_total": len(locked),
+            "manual_locked_matched": lock_hit,
+            "changed_rows": changed,
+            "decisions_csv": str(args.decisions_csv),
+            "changes": v2_changes[:200],
+            "final_counts": {},
+        }
+        for p in prod_rows_out:
+            k = p.get("suggested_action", "")
+            v2_stats["final_counts"][k] = v2_stats["final_counts"].get(k, 0) + 1
+        si.write_csv_bom(
+            out_dir / "v2_decision_changes.csv",
+            ["file name", "offer_id", "title", "v1", "v2", "why"],
+            v2_changes,
+        )
+        print(f"[v2] rules applied — changed {changed} rows, manual locks matched {lock_hit}/{len(locked)}", flush=True)
 
     # Add read-only live data/products.csv empty-image audit (ZERO extra downloads!)
     live_empty = audit_live_products_csv_readonly(
@@ -2648,6 +2726,24 @@ def build_parser() -> argparse.ArgumentParser:
     pm.add_argument("--three-groups-csv", default=DEFAULT_THREE_GROUPS_CSV)
     pm.add_argument("--known-women", default=DEFAULT_KNOWN_WOMEN)
     pm.add_argument("--manual-edits", default=DEFAULT_MANUAL_EDITS)
+    # ---- v2 নিয়ম (soft লেবেল কখনো বাদ নয় + ম্যানুয়াল লক) ----
+    pm.add_argument(
+        "--rules",
+        choices=["v1", "v2"],
+        default="v2",
+        help="সিদ্ধান্তের নিয়ম: v1=পুরোনো (soft লেবেলেও বাদ), v2=নতুন (সুপারিশ করা)",
+    )
+    pm.add_argument(
+        "--decisions-csv",
+        default=DEFAULT_DECISIONS_CSV,
+        help="আপনার হাতে দেওয়া সিদ্ধান্ত (lock) — v2-এ কখনো বদলাবে না",
+    )
+    pm.add_argument(
+        "--hard-ratio",
+        type=float,
+        default=0.70,
+        help="hard লেবেল (blind box, trading card) শতকরা কত ছবিতে থাকলে পুরো পণ্য বাদ (default 0.70)",
+    )
 
     # retry-errors
     pr = sub.add_parser("retry-errors", help="Retry failed image URLs from a previous image_audit_report.csv")
