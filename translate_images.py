@@ -69,7 +69,7 @@ def find_font() -> str:
 def fit_font(draw: ImageDraw.ImageDraw, text: str, max_w: int, max_h: int, max_px: int = 48) -> Tuple[ImageFont.FreeTypeFont, tuple]:
     """বাক্সে সবচেয়ে বড় যে ফন্ট আঁটে সেটা বেছে নাও (ন্যূনতম ৭px)।"""
     font_path = find_font()
-    pad = 2
+    pad = max(2, int(0.06 * min(max_w, max_h)))  # breathing room, never overflow the box
     aw, ah = max(1, max_w - 2 * pad), max(1, max_h - 2 * pad)
     for size in range(min(ah, max_px), 6, -1):
         f = ImageFont.truetype(font_path, size)

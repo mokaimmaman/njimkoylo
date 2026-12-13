@@ -948,7 +948,10 @@ def process_csv(args: argparse.Namespace) -> None:
 
     # Load existing manifest if resuming, invalidating any entries from pre-v2 engines or missing WebP files
     manifest: Dict[str, Dict[str, Any]] = {}
-    if args.resume and manifest_path.exists():
+    # Always reuse an existing manifest as the base for the output CSV. Without this a
+    # limited run (--urls-file / --limit) would rewrite the CSV with only those few rows
+    # cleaned and silently revert every other image URL to the original.
+    if (args.resume or getattr(args, "urls_file", "") or args.limit) and manifest_path.exists():
         try:
             raw_m = json.loads(manifest_path.read_text(encoding="utf-8"))
             for k_u, info in raw_m.items():
@@ -963,14 +966,48 @@ def process_csv(args: argparse.Namespace) -> None:
         except Exception:
             manifest = {}
 
+    # Fallback for limited runs on a fresh checkout: progress_manifest.json is not
+    # committed, but cleaning_report.csv is. Rebuild enough of the manifest from it so
+    # the regenerated CSV keeps all previously cleaned URLs instead of reverting them.
+    if not manifest and report_path.exists():
+        try:
+            with open(report_path, encoding="utf-8-sig", newline="") as f:
+                for rr in csv.DictReader(f):
+                    u = (rr.get("Original URL") or "").strip()
+                    st = (rr.get("Status") or "").strip()
+                    if not u or st not in ("cleaned", "no_chinese", "download_error"):
+                        continue
+                    rec: Dict[str, Any] = {
+                        "engine_version": ENGINE_VERSION,
+                        "status": st,
+                        "erased_texts": [t.strip() for t in (rr.get("Erased Chinese Text") or "").split(" | ") if t.strip()],
+                    }
+                    if st == "cleaned":
+                        fu = (rr.get("Final URL (jsDelivr if modified)") or "").strip()
+                        fn = fu.rsplit("/", 1)[-1] if fu else ""
+                        if not fn.endswith(".webp"):
+                            continue
+                        rec["filename"] = fn
+                        rec["new_url"] = fu
+                    if st == "download_error":
+                        rec["error"] = rr.get("Error", "")
+                        rec["new_url"] = u
+                    manifest[u] = rec
+            print(f"[Info] Rebuilt {len(manifest)} manifest entries from {report_path.name}")
+        except Exception as exc:  # pragma: no cover
+            print(f"[Warn] could not rebuild manifest from cleaning_report.csv: {exc}")
+
     try:
         rel_img_dir = image_dir.relative_to(repo_root).as_posix()
     except ValueError:
         rel_img_dir = image_dir.name
 
+    force_urls = set()
+    if getattr(args, "urls_file", ""):
+        force_urls = set(unique_urls)  # explicit list => reprocess even if already clean
     todo_urls = [
         u for u in unique_urls
-        if u not in manifest or manifest[u].get("status") == "download_error"
+        if u in force_urls or u not in manifest or manifest[u].get("status") == "download_error"
     ]
     print(f"[Info] Remaining URLs to process this run: {len(todo_urls)}")
 
@@ -1219,18 +1256,48 @@ def process_csv(args: argparse.Namespace) -> None:
         writer.writeheader()
         writer.writerows(out_rows)
 
+    # Merge report rows so a limited run does not wipe the history of the other images.
+    prev_rows: Dict[str, List[str]] = {}
+    limited_run = bool(getattr(args, "urls_file", "")) or bool(args.limit)
+    if limited_run and report_path.exists():
+        try:
+            with open(report_path, encoding="utf-8-sig", newline="") as f:
+                for rr in csv.DictReader(f):
+                    key = (rr.get("Original URL") or "").strip()
+                    if key:
+                        prev_rows[key] = rr
+        except Exception:
+            prev_rows = {}
+
+    run_keys = set(unique_urls)
+    merged_rows: List[List[str]] = []
+    for u in unique_urls:
+        info = manifest.get(u, {})
+        merged_rows.append([
+            u,
+            info.get("status", "unprocessed"),
+            info.get("new_url", u),
+            " | ".join(info.get("erased_texts", [])),
+            info.get("error", ""),
+        ])
+    if prev_rows:
+        for key, rr in prev_rows.items():
+            if key in run_keys:
+                continue
+            merged_rows.append([
+                key,
+                rr.get("Status", ""),
+                rr.get("Final URL (jsDelivr if modified)", key),
+                rr.get("Erased Chinese Text", ""),
+                rr.get("Error", ""),
+            ])
+
     with open(report_path, "w", encoding="utf-8-sig", newline="") as f:
         rw = csv.writer(f)
         rw.writerow(["Original URL", "Status", "Final URL (jsDelivr if modified)", "Erased Chinese Text", "Error"])
-        for u in unique_urls:
-            info = manifest.get(u, {})
-            rw.writerow([
-                u,
-                info.get("status", "unprocessed"),
-                info.get("new_url", u),
-                " | ".join(info.get("erased_texts", [])),
-                info.get("error", ""),
-            ])
+        rw.writerows(merged_rows)
+    print(f"[Info] Cleaning report: {len(merged_rows)} rows ({len(unique_urls)} this run"
+          + (f", {len(merged_rows) - len(unique_urls)} preserved)" if prev_rows else ")"))
 
     if args.git_push:
         csv_paths = []
