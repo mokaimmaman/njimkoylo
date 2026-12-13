@@ -144,6 +144,34 @@ def local_contrast(arr: np.ndarray, box: List[float]) -> float:
     return float(lum.std())
 
 
+def _overlap_ratio(a: List[float], b: List[float]) -> float:
+    """Intersection over the smaller box area (0 = disjoint, 1 = fully covered)."""
+    ax0, ay0 = a[0], a[1]
+    ax1, ay1 = a[0] + max(1.0, a[2]), a[1] + max(1.0, a[3])
+    bx0, by0 = b[0], b[1]
+    bx1, by1 = b[0] + max(1.0, b[2]), b[1] + max(1.0, b[3])
+    ix = max(0.0, min(ax1, bx1) - max(ax0, bx0))
+    iy = max(0.0, min(ay1, by1) - max(ay0, by0))
+    inter = ix * iy
+    small = min(max(1.0, a[2]) * max(1.0, a[3]), max(1.0, b[2]) * max(1.0, b[3]))
+    return inter / small
+
+
+def _drop_overlapping(regions: List[Dict[str, Any]], threshold: float = 0.45) -> List[Dict[str, Any]]:
+    """Keep only one box where OCR produced duplicates on the same spot.
+
+    Two glyphs drawn into the same area collide and become unreadable, so the smaller
+    (lower-information) box of an overlapping pair is discarded.
+    """
+    kept: List[Dict[str, Any]] = []
+    for reg in sorted(regions, key=lambda r: -(float(r["bbox"][2]) * float(r["bbox"][3]))):
+        box = reg.get("bbox") or [0, 0, 0, 0]
+        if any(_overlap_ratio(box, k["bbox"]) > threshold for k in kept):
+            continue
+        kept.append(reg)
+    return kept
+
+
 def render_image(
     src: pathlib.Path,
     record: Dict[str, Any],
@@ -173,7 +201,12 @@ def render_image(
     dr = ImageDraw.Draw(im)
     drew = False
 
-    for reg in record.get("regions", []):
+    regions = _drop_overlapping(record.get("regions", []))
+    stat["regions_raw"] = len(record.get("regions", []))
+    stat["regions_overlap_dropped"] = stat["regions"] - len(regions)
+    stat["regions"] = len(regions)
+
+    for reg in regions:
         zh = (reg.get("text") or "").strip()
         if not zh:
             continue

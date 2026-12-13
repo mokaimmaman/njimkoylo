@@ -1327,8 +1327,10 @@ def process_csv(args: argparse.Namespace) -> None:
         # Persist the box sidecar + translation report so the next run (and PR review) can
         # see exactly which text sat where - these are tiny text files.
         if getattr(args, "save_boxes", False):
+            # resolve(): a relative path would fail is_relative_to(repo_root) and the file
+            # would be silently skipped by the commit step
             extra_paths.append(
-                Path(args.boxes_json) if args.boxes_json else (output_csv.parent / "text_boxes.json")
+                (Path(args.boxes_json) if args.boxes_json else (output_csv.parent / "text_boxes.json")).resolve()
             )
         if getattr(args, "translate", False):
             extra_paths.append(output_csv.parent / "translation_report.csv")
