@@ -25,6 +25,16 @@ WHOLESALE_TOKENS = [
 ]
 
 FEATURE_TO_EN = {
+    # === short forms first: exact-match lookup wins, so a tiny OCR box gets a
+    #     short label that stays readable instead of an 8 px paragraph ===
+    '·防水级别：':'IPX7','防水级别：':'IPX7','防水级别':'IPX7','防水等级':'Waterproof',
+    '·毛头工艺：':'Bristle finish','毛头工艺：':'Bristle finish',
+    '·左右摆幅角度：最大60°':'60° max swing','左右摆幅角度':'Swing angle',
+    '·扫振频率：65000次/分':'65,000/min','扫振频率':'Sonic frequency',
+    '·产品材质：进口杜邦刷丝':'DuPont bristles','产品材质':'Material',
+    '·植毛工艺：无铜植毛工艺':'Copper-free','植毛工艺':'Tufting',
+    '·马达：扫振伺服电机':'Servo motor','·噪声：':'Noise','圆磨':'Polished',
+    '电动牙刷':'Toothbrush','高速遥控车':'RC car','速度高达':'Top speed',
     # === car / toy ===
     '产品详解':'Product Details','全车窗玻璃':'Full window glass','后车盖可开启':'Openable rear',
     '3档开关':'3-speed switch','2档开关':'2-speed switch','3档位开关':'3-mode switch',
@@ -47,10 +57,10 @@ FEATURE_TO_EN = {
     '趣味收藏':'Fun to collect','触感舒适':'Comfortable touch','萌趣可爱':'Adorable',
     '随时随地玩':'Play anywhere','6款造型':'6 styles','全套':'Full set','万圣节系列':'Halloween series',
     # === oral care ===
-    '电动牙刷':'Electric toothbrush','革新技术':'Innovative tech','60°超大摆幅':'60° wide swing',
+    '革新技术':'Innovative tech','60°超大摆幅':'60° wide swing',
     '扫振频率':'Sonic frequency','植毛工艺':'Tufting process','产品材质':'Material',
-    '防水级别':'Waterproof rating','进口杜邦刷丝':'DuPont bristles','无铜植毛工艺':'Copper-free tufting',
-    '圆磨':'Round-polished','马达':'Motor','扫振伺服电机':'Sonic servo motor','噪声':'Noise',
+    '进口杜邦刷丝':'DuPont bristles','无铜植毛工艺':'Copper-free tufting',
+    '马达':'Motor','扫振伺服电机':'Sonic servo motor','噪声':'Noise',
     # === mop / cleaning ===
     '免手洗':'Hands-free wash','强力吸水':'Strong absorbency','持久耐用':'Long lasting',
     '静电除尘':'Static dust removal','除螨杀菌':'Anti-mite & sterilize','去污湿巾':'Cleaning wipes',

@@ -1026,7 +1026,15 @@ def process_csv(args: argparse.Namespace) -> None:
         # no longer find the boxes. To translate we must fetch the ORIGINAL again and do
         # erase + translate in one pass. Any URL without a saved box record is therefore
         # reprocessed.
-        todo_urls = [u for u in unique_urls if u not in text_boxes]
+        # A URL whose box record already exists was translated in an earlier run; the
+        # WebP in cleaned-images/ now contains ENGLISH, so OCR finds no Chinese and we
+        # would draw a second copy on top of the first. Skip those unless --urls-file
+        # explicitly forces them.
+        already = {u for u in unique_urls if u in text_boxes and u not in force_urls}
+        todo_urls = [u for u in unique_urls if u not in text_boxes and u not in already]
+        if already:
+            print(f"[Info] --translate: skipping {len(already)} URLs already translated "
+                  f"(their WebP holds English; pass --urls-file to force a re-run)")
         print(f"[Info] --translate: {len(todo_urls)} URLs need an original-image re-run")
     else:
         todo_urls = [
