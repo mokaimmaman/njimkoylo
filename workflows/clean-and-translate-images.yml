@@ -79,7 +79,6 @@ jobs:
       - name: Erase Chinese + render English translations
         run: |
           set -euo pipefail
-          set -euo pipefail
           LIMIT_ARG=""
           if [ "${{ inputs.limit }}" != "0" ] && [ -n "${{ inputs.limit }}" ]; then
             LIMIT_ARG="--limit ${{ inputs.limit }}"
@@ -102,7 +101,6 @@ jobs:
             --gh-branch "${{ inputs.gh_branch }}" \
             --inpainter "${{ inputs.inpainter }}" \
             --translate \
-            --translate-dir translated-images \
             --translate-quality "${{ inputs.quality }}" \
             --save-boxes \
             --boxes-json output/text_boxes.json \
@@ -123,5 +121,5 @@ jobs:
             output/three_groups_products_cleaned.csv
             output/cleaning_report.csv
             output/translation_report.csv
-            translated-images/*.webp
+            cleaned-images/*.webp
           retention-days: 30
