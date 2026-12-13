@@ -1348,6 +1348,21 @@ def process_csv(args: argparse.Namespace) -> None:
     err_unique = sum(1 for u in unique_urls if manifest.get(u, {}).get("status") == "download_error")
     total_webp_mb = sum(p.stat().st_size for p in image_dir.glob("*.webp")) / (1024 * 1024)
 
+    # jsDelivr serves individual GitHub files regardless of repo size, but when it falls
+    # back to downloading the whole repository it enforces a 50 MB limit. Keep an eye on it.
+    def _tree_mb(root: Path) -> float:
+        total = 0
+        for f in root.rglob("*"):
+            if f.is_file() and ".git" not in f.parts:
+                try:
+                    total += f.stat().st_size
+                except OSError:
+                    pass
+        return total / (1024 * 1024)
+
+    repo_mb = _tree_mb(repo_root)
+    budget_state = "OK" if repo_mb < 45 else ("TIGHT" if repo_mb < 50 else "OVER")
+
     print("\n" + "=" * 68)
     print("SUMMARY (v2 Surrounding-Color & WebP <50MB Engine)")
     print("=" * 68)
@@ -1362,7 +1377,11 @@ def process_csv(args: argparse.Namespace) -> None:
     print(f"  - Download errors         : {err_unique}")
     print(f"CSV image cells replaced    : {replaced_cells}")
     print(f"CSV image cells unchanged   : {untouched_cells}")
-    print(f"Total cleaned-images/ size  : {total_webp_mb:.2f} MB (jsDelivr limit: 50.00 MB)")
+    print(f"Total cleaned-images/ size  : {total_webp_mb:.2f} MB")
+    print(f"Repository working tree     : {repo_mb:.2f} MB / 50.00 MB jsDelivr fallback budget  [{budget_state}]")
+    if budget_state != "OK":
+        print("::warning::Repository is close to or over jsDelivr's 50 MB fallback limit. "
+              "Individual files still serve, but uncached requests can return 403.")
     print(f"jsDelivr CDN ref used       : @{cdn_ref}")
     print(f"Updated CSV saved to        : {output_csv}")
     print(f"Audit report saved to       : {report_path}")
