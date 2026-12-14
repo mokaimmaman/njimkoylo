@@ -99,3 +99,32 @@ python3 build_products_csv.py --check    # শুধু সারাংশ দ�
 
 `data/three_groups_products.csv` বদলালে GitHub Action
 (**Rebuild Product CSV**) নিজে থেকেই CSV আবার বানিয়ে কমিট করে দেয়।
+
+## Product Details: অতিরিক্ত ছবি
+
+`Image Count` অনুসারে `Image 1` থেকে `Image N` পর্যন্ত পড়ুন, পাঁচে থামবেন না।
+`products.html` গ্রিডের প্রচ্ছদ আগের মতোই `Image 1`।
+
+`python3 build_products_csv.py` আগের ছবিগুলো ফিল্টার করার পর অতিরিক্ত ছবি
+যোগ করে এবং `output/cleaning_report.csv` থেকে cleaned URL বসায়।
+`unique_image_links.csv`-এর ফাইলের নাম → `audit_decisions.csv`-এর offer ID →
+সোর্সের variant IDs এবং ছবির seller ID মিলতে হয়। আগে বাদ দেওয়া সোর্স ছবি,
+একাধিক ফাইলে থাকা ছবি এবং একই ছবির resize URL নতুন করে যোগ হয় না।
+
+`data/gallery_audit.csv` হলো [পূর্ণ রিপোর্ট](https://github.com/mokaimmaman/fiad-shop-media/blob/d39421d44242ca10adc1481d4cb88b46d5eedfbf/Result/image_audit_report.csv.txt) ও [Image Scan ZIP](https://github.com/mokaimmaman/fiad-shop-media/blob/4bc9951bf1d8dd025d0da1955f12f5b6393a7aaf/Result/image-scan-results%20%281%29.zip) থেকে বাছাই করা ছোট সূচি। এটি দিয়ে স্বাভাবিক rebuild চলে।
+শুধু `product_photo`, gallery/variant/detail_top/detail_mid, অন্তত 400×400,
+এক অফারে সীমিত ও compliance ফ্ল্যাগবিহীন ছবিই সূচিতে আসে।
+`manual_review_edits.csv`-এর সিদ্ধান্ত স্ক্যানের আগে প্রাধান্য পায়।
+শুধু `ready` ছবি প্রকাশিত হয়। `unscanned` মানে নিরাপদ নয়।
+
+সূচি পুনর্নির্মাণ ও অপেক্ষমাণ তালিকা হালনাগাদ:
+
+```sh
+unzip -p "audit_work/image-scan-results (1).zip" image_scan_report.csv > audit_work/image_scan_report.csv
+python3 product_gallery.py audit_work/image_audit_report.csv.txt --scan audit_work/image_scan_report.csv
+python3 build_products_csv.py --pending output/gallery_pending.csv
+```
+
+স্ক্যান ছাড়া সূচি পুনর্নির্মাণ করবেন না। এতে আগের স্ক্যানের ফল হারিয়ে যাবে।
+`translate` ছবি অনুবাদ না হওয়া পর্যন্ত আলাদা থাকবে। `--image-audit` দিয়ে build চালালে
+শুধু সেই রানে সূচির বদলে সরাসরি অডিট ব্যবহৃত হয়; এটি পূর্ণ স্ক্যানের বিকল্প নয়।
