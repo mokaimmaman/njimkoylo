@@ -5,3 +5,7 @@ venv/
 .DS_Store
 scan_work/
 audit_work/
+
+# NOTE: output/*.csv and output/text_boxes.json stay TRACKED on purpose —
+# audit_products.py falls back to output/cleaning_report.csv when the
+# scan-images artifact has expired, and text_boxes.json is run-to-run state.

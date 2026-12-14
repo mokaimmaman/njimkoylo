@@ -37,6 +37,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import io
 import json
 import pathlib
 import sys
@@ -219,6 +220,7 @@ def render_image(
     quality: int = 82,
     min_conf: float = 0.55,
     dry_run: bool = False,
+    max_bytes: int = 60000,
 ) -> Dict[str, Any]:
     """একটি ছবিতে সব অনুবাদ বসাও; বিস্তারিত লগ ফেরত দাও।"""
     stat = {
@@ -336,7 +338,28 @@ def render_image(
     if not dry_run:
         dst.parent.mkdir(parents=True, exist_ok=True)
         if drew:
-            im.save(dst, "WEBP", quality=quality, method=4)
+            # Honour the same per-image byte budget as save_cleaned_webp(): without it the
+            # PIL re-save at quality 82 let 120 of 900 images exceed 46 KB (up to 89 KB),
+            # which quietly ate ~1 MB of jsDelivr headroom.
+            data = None
+            for q_try in (quality, 78, 74, 70, 66):
+                buf = io.BytesIO()
+                im.save(buf, "WEBP", quality=q_try, method=4)
+                data = buf.getvalue()
+                if len(data) <= max_bytes:
+                    stat["quality_used"] = q_try
+                    break
+            if data is not None and len(data) > max_bytes and max(im.size) > 600:
+                small = im.resize((int(round(im.width * 600 / max(im.size))),
+                                   int(round(im.height * 600 / max(im.size)))),
+                                  Image.Resampling.LANCZOS)
+                buf = io.BytesIO()
+                small.save(buf, "WEBP", quality=68, method=4)
+                data = buf.getvalue()
+                stat["downscaled_to"] = small.size
+            if data is not None:
+                dst.write_bytes(data)
+                stat["bytes"] = len(data)
             stat["saved"] = True
         else:
             stat["saved"] = False
