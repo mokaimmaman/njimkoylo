@@ -777,7 +777,7 @@ def save_cleaned_webp(
     max_dim: int = 720,
     quality: int = 76,
     max_bytes: int = 46000,
-) -> None:
+) -> Tuple[int, int]:
     """
     Save cleaned BGR image as high-efficiency WebP so ~915 cleaned product images total ~30-33 MB,
     keeping the entire GitHub repository safely below jsDelivr's 50 MB package limit.
@@ -815,6 +815,10 @@ def save_cleaned_webp(
             data = buf.getvalue()
 
     dst_path.write_bytes(data)
+    # Report the FINAL pixel size: boxes were measured on the full-resolution original,
+    # so callers must scale them to whatever was actually written.
+    final_pil = locals().get("pil_small", pil_rgb)
+    return final_pil.size
 
 
 def url_to_filename(url: str) -> str:
@@ -1109,7 +1113,7 @@ def process_csv(args: argparse.Namespace) -> None:
                 cleaned_bgr, _ = clean_chinese_from_image(img_bgr, regions, lama_model=lama_model)
                 fname = url_to_filename(u)
                 out_file = image_dir / fname
-                save_cleaned_webp(
+                saved_w, saved_h = save_cleaned_webp(
                     cleaned_bgr,
                     out_file,
                     max_dim=args.max_dim,
@@ -1124,9 +1128,17 @@ def process_csv(args: argparse.Namespace) -> None:
                 }
                 if getattr(args, "save_boxes", False):
                     img_h, img_w = img_bgr.shape[:2]
+                    # Boxes were measured on the full-resolution image, but save_cleaned_webp
+                    # may have downscaled it (max_dim / byte cap). Scale the polygons to the
+                    # pixels that were actually written, otherwise every translation lands in
+                    # the wrong place (or off-image).
+                    sx = saved_w / float(img_w) if img_w else 1.0
+                    sy = saved_h / float(img_h) if img_h else 1.0
                     reg_list = []
                     for reg in regions:
-                        poly = np.asarray(reg["poly"], dtype=np.float32).reshape(-1, 2).tolist()
+                        raw = np.asarray(reg["poly"], dtype=np.float32).reshape(-1, 2)
+                        poly = raw * np.array([sx, sy], dtype=np.float32)
+                        poly = poly.tolist()
                         xs = [p[0] for p in poly]; ys = [p[1] for p in poly]
                         bw = float(max(xs) - min(xs))
                         bh = float(max(ys) - min(ys))
@@ -1139,7 +1151,7 @@ def process_csv(args: argparse.Namespace) -> None:
                         })
                     text_boxes[u] = {
                         "filename": fname,
-                        "size": [int(img_w), int(img_h)],
+                        "size": [int(saved_w), int(saved_h)],
                         "regions": reg_list,
                     }
                     # --translate: write the English version right now, next to the cleaned one
