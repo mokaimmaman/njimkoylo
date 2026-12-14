@@ -1,0 +1,64 @@
+name: Publish gallery to njimkoylo2
+on:
+  workflow_dispatch:
+    inputs:
+      batch:
+        description: 'Number of pending images to process'
+        type: choice
+        options: ['10', '200', 'all']
+        default: '10'
+permissions:
+  contents: write
+concurrency:
+  group: publish-gallery
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main' && github.repository == 'mokaimmaman/njimkoylo'
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    env:
+      PYTHONUNBUFFERED: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+      - name: Check destination access before running OCR
+        env:
+          GH_TOKEN: ${{ secrets.GALLERY_MEDIA_TOKEN }}
+        run: |
+          test -n "$GH_TOKEN" || { echo '::error::Set GALLERY_MEDIA_TOKEN first'; exit 1; }
+          gh api repos/mokaimmaman/njimkoylo2 --jq '.permissions.push and (.private == false)' | grep -qx true
+          echo "WORK=$RUNNER_TEMP/gallery-work" >> "$GITHUB_ENV"
+          echo "MEDIA=$RUNNER_TEMP/gallery-media" >> "$GITHUB_ENV"
+          git clone --depth 1 https://github.com/mokaimmaman/njimkoylo2.git "$RUNNER_TEMP/gallery-media"
+      - name: Render pending pictures in a separate directory
+        env:
+          BATCH: ${{ inputs.batch }}
+        run: |
+          bash setup_env.sh
+          if [[ "$BATCH" == all ]]; then BATCH=0; fi
+          python3 publish_gallery.py prepare "$WORK" --limit "$BATCH"
+      - name: Verify both trees and build the catalogue
+        run: |
+          git config --global user.name 'github-actions[bot]'
+          git config --global user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          python3 publish_gallery.py stage "$WORK" --media "$MEDIA"
+          git commit -m 'Link verified gallery WebPs from njimkoylo2'
+      - name: Publish media first and verify its remote revision
+        env:
+          GH_TOKEN: ${{ secrets.GALLERY_MEDIA_TOKEN }}
+        run: |
+          git -C "$MEDIA" -c credential.helper='!gh auth git-credential' push origin HEAD:refs/heads/main
+          test "$(git -C "$MEDIA" rev-parse HEAD)" = "$(git -C "$MEDIA" ls-remote origin refs/heads/main | cut -f1)"
+      - name: Publish product CSV and remaining queue
+        run: git push origin HEAD:refs/heads/main
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gallery-reports
+          path: ${{ runner.temp }}/gallery-work/
+          retention-days: 7
+          if-no-files-found: ignore
