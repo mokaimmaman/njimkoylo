@@ -238,6 +238,29 @@ def render_image(
 
     im = Image.open(src).convert("RGB")
     arr = np.asarray(im)
+
+    # Safety net: boxes are stored with the size of the image they were measured on.
+    # If the WebP on disk differs (older runs, or a byte-cap resize), rescale so the
+    # translations never land in the wrong place.
+    rec_size = record.get("size") or [im.width, im.height]
+    try:
+        rw, rh = float(rec_size[0]), float(rec_size[1])
+    except (TypeError, IndexError, ValueError):
+        rw, rh = float(im.width), float(im.height)
+    if rw > 0 and rh > 0 and (abs(rw - im.width) > 1 or abs(rh - im.height) > 1):
+        kx, ky = im.width / rw, im.height / rh
+        scaled: List[Dict[str, Any]] = []
+        for reg in record.get("regions", []):
+            b = list(reg.get("bbox") or [0, 0, 0, 0])
+            nreg = dict(reg)
+            nreg["bbox"] = [b[0] * kx, b[1] * ky, b[2] * kx, b[3] * ky]
+            if reg.get("poly"):
+                nreg["poly"] = [[pt[0] * kx, pt[1] * ky] for pt in reg["poly"]]
+            scaled.append(nreg)
+        record = dict(record)
+        record["regions"] = scaled
+        record["size"] = [im.width, im.height]
+        stat["rescaled"] = [round(kx, 3), round(ky, 3)]
     dr = ImageDraw.Draw(im)
     drew = False
 
