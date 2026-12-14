@@ -1064,11 +1064,36 @@ def process_csv(args: argparse.Namespace) -> None:
         # WebP in cleaned-images/ now contains ENGLISH, so OCR finds no Chinese and we
         # would draw a second copy on top of the first. Skip those unless --urls-file
         # explicitly forces them.
-        already = {u for u in unique_urls if u in text_boxes and u not in force_urls}
-        todo_urls = [u for u in unique_urls if u not in text_boxes and u not in already]
+        # A URL counts as "already translated" only when its stored boxes still agree with
+        # the WebP actually on disk. Runs before the box-scaling fix wrote full-resolution
+        # coordinates into a 720 px image; those records are unusable and must be redone.
+        def _boxes_match_disk(u: str) -> bool:
+            rec = text_boxes.get(u) or {}
+            fn = rec.get("filename") or ""
+            want = rec.get("size") or [0, 0]
+            if not fn or not rec.get("regions"):
+                return False
+            path = image_dir / fn
+            if not path.is_file():
+                return False
+            try:
+                with Image.open(path) as probe:
+                    return abs(int(want[0]) - probe.width) <= 1 and abs(int(want[1]) - probe.height) <= 1
+            except Exception:
+                return False
+
+        already, stale = set(), set()
+        for u in unique_urls:
+            if u not in text_boxes or u in force_urls:
+                continue
+            (already if _boxes_match_disk(u) else stale).add(u)
+        todo_urls = [u for u in unique_urls if u not in already]
         if already:
             print(f"[Info] --translate: skipping {len(already)} URLs already translated "
                   f"(their WebP holds English; pass --urls-file to force a re-run)")
+        if stale:
+            print(f"[Info] --translate: {len(stale)} stored box records do not match the WebP "
+                  f"on disk (pre-scaling-fix data) -> reprocessing those")
         print(f"[Info] --translate: {len(todo_urls)} URLs need an original-image re-run")
     else:
         todo_urls = [
