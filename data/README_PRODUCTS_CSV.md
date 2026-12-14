@@ -99,3 +99,25 @@ python3 build_products_csv.py --check    # শুধু সারাংশ দ�
 
 `data/three_groups_products.csv` বদলালে GitHub Action
 (**Rebuild Product CSV**) নিজে থেকেই CSV আবার বানিয়ে কমিট করে দেয়।
+
+## Product Details: অতিরিক্ত ছবি
+
+`Image Count` অনুসারে `Image 1` থেকে `Image N` পর্যন্ত পড়ুন, পাঁচে থামবেন না।
+`products.html` গ্রিডের প্রচ্ছদ আগের মতোই `Image 1`।
+
+`python3 build_products_csv.py` আগের ছবিগুলো ফিল্টার করার পর অতিরিক্ত ছবি
+যোগ করে এবং `output/cleaning_report.csv` থেকে cleaned URL বসায়।
+`unique_image_links.csv`-এর ফাইলের নাম → `audit_decisions.csv`-এর offer ID →
+সোর্সের variant IDs এবং ছবির seller ID মিলতে হয়। আগে বাদ দেওয়া সোর্স ছবি,
+একাধিক ফাইলে থাকা ছবি এবং একই ছবির resize URL নতুন করে যোগ হয় না।
+
+পূর্ণ রিপোর্ট ছাড়া শুধু হাতে `keep` করা অফারের `manual_review_edits.csv`-এ
+পর্যালোচিত, বর্গাকার পণ্যের ছবিই প্রার্থী। এটি factory শনাক্তকরণের বিকল্প নয়।
+পূর্ণ ছবি-অডিট দিয়ে আলাদা CSV পরীক্ষা করতে:
+
+```sh
+python3 build_products_csv.py --image-audit audit_work/image_audit_report.csv --output audit_work/preview.csv
+```
+
+এই মোডে রিপোর্টের `product_photo`, gallery/variant/detail_top/detail_mid ভূমিকা,
+সফল স্ক্যান ও ঝুঁকি ফ্ল্যাগ পরীক্ষা বাধ্যতামূলক। রিপোর্টটি শুধু ঐ রানেই ব্যবহৃত হয়।

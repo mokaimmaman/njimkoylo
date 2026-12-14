@@ -36,6 +36,8 @@ import sys
 from pathlib import Path
 
 from sku_codec import decode, encode
+from product_gallery import galleries, append_photos
+from apply_cleaned_images import load_mapping, DEFAULT_REPORT, DEFAULT_TRANSLATION
 
 # ---------------------------------------------------------------- paths
 ROOT = Path(__file__).resolve().parent
@@ -342,7 +344,7 @@ def load_decisions(path: pathlib.Path) -> dict:
     ``exclude_product`` মানে পুরো পণ্য বাদ। ``exclude_variants_only`` মানে
     শুধু ``excluded_urls``-এর ছবি বাদ।
     """
-    out = {"by_offer": {}, "by_name": {}, "stats": {"rows": 0, "usable": 0}}
+    out = {"file_offers": {}, "by_offer": {}, "by_name": {}, "stats": {"rows": 0, "usable": 0}}
     if not path.is_file():
         out["stats"]["missing"] = str(path)
         return out
@@ -361,12 +363,14 @@ def load_decisions(path: pathlib.Path) -> dict:
                 continue
             rec = {
                 "decision": decision,
+                "manual_keep": decision == "keep" and r.get("manual_override") == "true",
                 "excluded_urls": _split(r.get("excluded_image_urls", "")),
                 "excluded_variants": _split(r.get("excluded_variants", "")),
                 "note": (r.get("note") or "").strip(),
             }
             offer = (r.get("offer_id") or "").strip()
             if offer:
+                out["file_offers"][r.get("file name", "")] = offer
                 prev = out["by_offer"].get(offer)
                 # একই offer-এ একাধিক সারি → সবচেয়ে কঠোর সিদ্ধান্ত জেতে
                 if prev is None or _severity(rec) > _severity(prev):
@@ -407,12 +411,14 @@ def matches(name: str, needle: str) -> bool:
 
 
 # ---------------------------------------------------------------- build
-def build_rows(src_csv: Path = SRC_CSV, decisions: dict | None = None) -> tuple[list[dict], dict]:
+def build_rows(src_csv: Path = SRC_CSV, decisions: dict | None = None, audit_path: Path | None = None) -> tuple[list[dict], dict]:
     with src_csv.open(encoding="utf-8-sig", newline="") as fh:
         reader = csv.DictReader(fh)
         source_rows = list(reader)
         source_fields = list(reader.fieldnames or [])
 
+    extras = galleries(source_rows, decisions, audit_path) if decisions and decisions.get("file_offers") else {}
+    cleaned = load_mapping(DEFAULT_REPORT, False, DEFAULT_TRANSLATION) if DEFAULT_REPORT.exists() else {}
     kept_columns = [c for c in source_fields if c not in DROP_COLUMNS]
 
     stats = {
@@ -491,6 +497,9 @@ def build_rows(src_csv: Path = SRC_CSV, decisions: dict | None = None) -> tuple[
                     stats["decisions_kept"] += 1
                     stats["decisions_applied"] += 1
 
+        if images:
+            append_photos(images, raw, extras)
+        images = [cleaned.get(url, url) for url in images]
         src_min = float(raw.get("Source Price Min (USD)") or 0)
         src_max = float(raw.get("Source Price Max (USD)") or 0) or src_min
 
@@ -508,11 +517,7 @@ def build_rows(src_csv: Path = SRC_CSV, decisions: dict | None = None) -> tuple[
             "Variants": clean_variants(raw.get("Variants (name – price)", "")),
             "Variant Count": (raw.get("Variant Count") or "").strip(),
             "Offers (n)": (raw.get("Offers (n)") or "").strip(),
-            "Image 1": images[0] if len(images) > 0 else "",
-            "Image 2": images[1] if len(images) > 1 else "",
-            "Image 3": images[2] if len(images) > 2 else "",
-            "Image 4": images[3] if len(images) > 3 else "",
-            "Image 5": images[4] if len(images) > 4 else "",
+            **{f"Image {n}": url for n, url in enumerate(images, 1)},
             "Image Count": str(len(images)),
         }
         rows.append(row)
@@ -527,12 +532,17 @@ def build_rows(src_csv: Path = SRC_CSV, decisions: dict | None = None) -> tuple[
     return rows, stats
 
 
+def output_fields(rows):
+    maximum = max((int(r["Image Count"]) for r in rows), default=0)
+    return OUT_FIELDS[:-1] + [f"Image {n}" for n in range(6, maximum + 1)] + ["Image Count"]
+
+
 def write_csv(rows: list[dict], out_csv: Path = OUT_CSV) -> None:
     """শুধু OUT_FIELDS গুলোই লেখা হয় — ``_`` দিয়ে শুরু হওয়া ফিল্ড বাদ পড়ে।"""
     out_csv.parent.mkdir(parents=True, exist_ok=True)
-    with out_csv.open("w", encoding="utf-8", newline="") as fh:
+    with out_csv.open("w", encoding="utf-8-sig", newline="") as fh:
         writer = csv.DictWriter(
-            fh, fieldnames=OUT_FIELDS, quoting=csv.QUOTE_MINIMAL, extrasaction="ignore"
+            fh, fieldnames=output_fields(rows), quoting=csv.QUOTE_MINIMAL, extrasaction="ignore"
         )
         writer.writeheader()
         writer.writerows(rows)
@@ -552,7 +562,7 @@ def report(rows: list[dict], stats: dict) -> None:
         print(f"    - {name[:52]:<52} images {idx}")
     print(f"kept rows              : {len(rows)}")
     print(f"dropped columns ({len(stats['dropped_columns'])}): {', '.join(stats['dropped_columns'])}")
-    print(f"output columns ({len(OUT_FIELDS)})")
+    print(f"output columns ({len(output_fields(rows))})")
     cjk = [r["SKU"] for r in rows if re.search(r"[\u4e00-\u9fff]", " ".join(r.values()))]
     print(f"rows still containing CJK: {len(cjk)}")
     noise = [
@@ -582,6 +592,7 @@ def main() -> None:
         action="store_true",
         help="সিদ্ধান্ত প্রয়োগ না করে শুধু কাঁচা ডেটা থেকে বানাও (পুরোনো আচরণ)",
     )
+    p.add_argument("--image-audit", type=Path, help="Optional image_audit_report.csv for additional reviewed photos")
     args = p.parse_args()
 
     decisions = None
@@ -591,7 +602,7 @@ def main() -> None:
             f"decisions: {decisions['stats'].get('usable', 0)} usable rows "
             f"from {args.decisions}"
         )
-    rows, stats = build_rows(Path(args.input), decisions=decisions)
+    rows, stats = build_rows(Path(args.input), decisions=decisions, audit_path=args.image_audit)
     report(rows, stats)
     if not args.check:
         write_csv(rows, Path(args.output))

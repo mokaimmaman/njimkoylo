@@ -4,7 +4,7 @@ apply_cleaned_images.py — লাইভ data/products.csv-এ ক্লিন/�
 ========================================================================================
 
 `output/cleaning_report.csv`-এ প্রতিটি ছবির ``Original URL -> Final URL (jsDelivr)``
-ম্যাপিং আছে। এই স্ক্রিপ্ট সেটা ব্যবহার করে ``data/products.csv``-এর Image 1..5
+ম্যাপিং আছে। এই স্ক্রিপ্ট সেটা ব্যবহার করে ``data/products.csv``-এর Image 1..N
 সেলগুলোতে আসল চীনা ছবির বদলে cleaned/translated WebP বসায়।
 
 ব্যবহার::
@@ -32,7 +32,7 @@ ROOT = pathlib.Path(__file__).resolve().parent
 DEFAULT_PRODUCTS = ROOT / "data" / "products.csv"
 DEFAULT_REPORT = ROOT / "output" / "cleaning_report.csv"
 DEFAULT_TRANSLATION = ROOT / "output" / "translation_report.csv"
-IMAGE_COLS = [f"Image {i}" for i in range(1, 6)]
+
 
 
 def load_mapping(report: pathlib.Path, only_translated: bool, translation: pathlib.Path) -> Dict[str, str]:
@@ -69,7 +69,7 @@ def apply(products: pathlib.Path, mapping: Dict[str, str], dry_run: bool) -> Dic
         fieldnames = list(reader.fieldnames or [])
         rows = list(reader)
 
-    cols = [c for c in IMAGE_COLS if c in fieldnames]
+    cols = [c for c in fieldnames if c.startswith("Image ") and c[6:].isdigit()]
     if not cols:
         raise SystemExit(f"❌ কোনো Image কলাম পাওয়া যায়নি: {fieldnames}")
 
