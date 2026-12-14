@@ -52,8 +52,9 @@ def audit_index(path, links, scan_path=None):
     expected = {identity(r) for r in links}
     if len(audits) != len(links) or {identity(r) for r in audits} != expected:
         raise ValueError('Image audit does not match unique_image_links.csv')
-    scans = {identity(r): r for r in read(scan_path)} if scan_path else {}
-    if scan_path and set(scans) != expected:
+    scan_rows = read(scan_path) if scan_path else []
+    scans = {identity(r): r for r in scan_rows}
+    if scan_path and (len(scan_rows) != len(links) or set(scans) != expected):
         raise ValueError('Image scan does not match unique_image_links.csv')
     for r in audits:
         if product_photo(r) and PHOTO.fullmatch(r['img link']):
@@ -117,7 +118,7 @@ if __name__ == '__main__':
     import argparse
     parser = argparse.ArgumentParser(description='Refresh the compact product photo audit index')
     parser.add_argument('audit', type=Path)
-    parser.add_argument('--scan', type=Path)
+    parser.add_argument('--scan', type=Path, required=True)
     args = parser.parse_args()
     rows = list(audit_index(args.audit, read(DATA / 'unique_image_links.csv'), args.scan))
     with INDEX.open('w', encoding='utf-8', newline='') as f:
