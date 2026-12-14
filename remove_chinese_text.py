@@ -861,19 +861,49 @@ def purge_legacy_jpegs(repo_root: Path, image_dir: Path, use_git: bool) -> None:
 
 
 def git_commit_and_push_batch(repo_root: Path, branch: str, paths_to_add: List[str], message: str) -> None:
+    """Commit and push a batch of files.
+
+    Never raises: a git hiccup (stale index, a path that no longer exists, a push race)
+    must not fail the whole run after the images have already been produced. Every
+    failure is reported as a GitHub warning instead, so the artifacts stay available.
+    """
+    def _run(args: List[str], what: str) -> bool:
+        res = subprocess.run(args, cwd=repo_root, capture_output=True, text=True)
+        if res.returncode != 0:
+            err = (res.stderr or res.stdout or "").strip().splitlines()
+            detail = err[-1] if err else f"exit {res.returncode}"
+            print(f"::warning::git {what} failed: {detail}")
+            return False
+        return True
+
     if paths_to_add:
-        subprocess.run(["git", "add", "--"] + paths_to_add, cwd=repo_root, check=True)
+        # `git add -A -- <paths>` tolerates already-deleted files; plain `git add`
+        # refuses them ("pathspec did not match") and used to abort the run.
+        if not _run(["git", "add", "-A", "--"] + paths_to_add, "add"):
+            return
+
     status = subprocess.run(
-        ["git", "status", "--porcelain"],
-        cwd=repo_root,
-        capture_output=True,
-        text=True,
-        check=True,
+        ["git", "status", "--porcelain"], cwd=repo_root, capture_output=True, text=True
     )
-    if not status.stdout.strip():
+    if status.returncode != 0 or not status.stdout.strip():
         return
-    subprocess.run(["git", "commit", "-m", message], cwd=repo_root, check=True)
-    subprocess.run(["git", "push", "origin", branch], cwd=repo_root, check=True)
+
+    if not _run(["git", "commit", "-m", message], "commit"):
+        return
+
+    # actions/checkout leaves a DETACHED HEAD and fetch-depth: 1, so the first push works
+    # but any later one is rejected as non-fast-forward once the branch has moved (our own
+    # earlier batches, or another workflow). Fetch + rebase before every push.
+    _run(["git", "fetch", "--depth", "1", "origin", branch], "fetch")
+    rebase = subprocess.run(["git", "rebase", f"origin/{branch}"], cwd=repo_root,
+                            capture_output=True, text=True)
+    if rebase.returncode != 0:
+        subprocess.run(["git", "rebase", "--abort"], cwd=repo_root,
+                       capture_output=True, text=True)
+        print("::warning::git rebase failed; the commit stays local and will be lost. "
+              "Images are still in the workflow artifacts.")
+        return
+    _run(["git", "push", "origin", f"HEAD:{branch}"], "push")
 
 
 def get_head_short_sha(repo_root: Path) -> Optional[str]:
