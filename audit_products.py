@@ -737,7 +737,12 @@ def extract_html_roles_from_7z(
     """
     stats = {"html_files_parsed": 0, "urls_tagged": 0, "variants_mapped": 0, "skipped_no_7z": 0}
     if not archive_path.is_file():
-        print(f"[html] Archive not found ({archive_path}); skipping DOM section extraction.", flush=True)
+        print(
+            f"[html] Archive not found ({archive_path}); skipping DOM section extraction. "
+            "Factory/compliance tagging falls back to image+OCR evidence only. "
+            "Restore html.7z (7.2 MB, kept in git history) to re-enable DOM parsing.",
+            flush=True,
+        )
         return {}, stats
 
     sevenz = shutil.which("7z") or shutil.which("7za") or shutil.which("7zr")

@@ -776,7 +776,7 @@ def save_cleaned_webp(
     dst_path: Path,
     max_dim: int = 720,
     quality: int = 76,
-    max_bytes: int = 46000,
+    max_bytes: int = 60000,
 ) -> Tuple[int, int]:
     """
     Save cleaned BGR image as high-efficiency WebP so ~915 cleaned product images total ~30-33 MB,
@@ -1512,8 +1512,10 @@ def parse_args() -> argparse.Namespace:
     p.add_argument(
         "--max-dim",
         type=int,
-        default=720,
-        help="Max output WebP width/height in pixels to stay <50 MB on jsDelivr (default: 720)",
+        default=1080,
+        help="Max output WebP width/height in pixels. 1080 keeps text readable; "
+             "measured cost is ~44 KB per image at quality 74, i.e. ~47 MB of repo "
+             "(jsDelivr fallback limit is 50 MB). Use 864 to save ~9 MB.",
     )
     p.add_argument(
         "--jpeg-quality",
