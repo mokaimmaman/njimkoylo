@@ -128,3 +128,17 @@ python3 build_products_csv.py --pending output/gallery_pending.csv
 স্ক্যান ছাড়া সূচি পুনর্নির্মাণ করবেন না। এতে আগের স্ক্যানের ফল হারিয়ে যাবে।
 `translate` ছবি অনুবাদ না হওয়া পর্যন্ত আলাদা থাকবে। `--image-audit` দিয়ে build চালালে
 শুধু সেই রানে সূচির বদলে সরাসরি অডিট ব্যবহৃত হয়; এটি পূর্ণ স্ক্যানের বিকল্প নয়।
+
+## njimkoylo2-তে বাকি ছবি প্রকাশ
+
+১. শুধু `mokaimmaman/njimkoylo2`-এ Contents: Read and write সহ স্বল্পমেয়াদি
+fine-grained token বানিয়ে `njimkoylo`-এর Actions secret `GALLERY_MEDIA_TOKEN`-এ রাখুন।
+২. `workflows/publish-gallery.yml` কপি করে মূল রিপোর `.github/workflows/publish-gallery.yml` হিসেবে সংরক্ষণ করুন।
+৩. `main` থেকে **Publish gallery to njimkoylo2** চালান। প্রথমে `10`, তারপর `all`।
+
+`output/gallery_pending.csv` থেকে OCR ও অভিধান ব্যবহার করে 1080px/q74 WebP তৈরি হয়।
+আগের অডিট ও মূল ছবির ফাইল আলাদা থাকে। `no_chinese` বা ডাউনলোড ব্যর্থ হলে সংশ্লিষ্ট
+লিংক অপেক্ষমাণ থাকে। দুই রিপোর staged tree আলাদাভাবে 50,000,000 বাইটের কম হতে হবে।
+আগে media push ও SHA যাচাই, তারপর মূল রিপোতে `data/gallery_media.csv`, `data/products.csv`
+ও অপেক্ষমাণ তালিকা প্রকাশ পায়। দ্বিতীয় push আটকে গেলে সর্বশেষ main থেকে পুনরায় চালান।
+পুরনো ছবি বা রিপোর্ট মুছবেন না। প্রক্রিয়া শেষ হলে অস্থায়ী token বাতিল করুন।

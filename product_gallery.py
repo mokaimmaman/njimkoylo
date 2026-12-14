@@ -1,5 +1,6 @@
 """Append reviewed supplier photos without replacing the curated gallery."""
 import csv
+import hashlib
 import re
 from collections import defaultdict
 from pathlib import Path
@@ -20,6 +21,20 @@ def key(url):
 
 DATA = ROOT / 'data'
 INDEX = DATA / 'gallery_audit.csv'
+
+
+MEDIA_REPO = 'mokaimmaman/njimkoylo2'
+MEDIA_MAP = DATA / 'gallery_media.csv'
+
+
+def media_filename(url):
+    return 'img_' + hashlib.sha1(url.encode()).hexdigest()[:14] + '.webp'
+
+
+def media_url(url, revision):
+    if not re.fullmatch('[0-9a-f]{40}', revision):
+        raise ValueError('Expected an immutable media commit')
+    return f'https://cdn.jsdelivr.net/gh/{MEDIA_REPO}@{revision}/cleaned-images/{media_filename(url)}'
 
 
 def product_photo(audit):
@@ -67,6 +82,7 @@ def galleries(sources, decisions, audit_path=None):
     manual = {(r['file name'], r['img link']): r for r in read(DATA / 'manual_review_edits.csv')}
     records = audit_index(audit_path, links) if audit_path else read(INDEX)
     statuses = {(r['offer_id'], r['img link']): r['status'] for r in records}
+    published = {r['img link']: r['commit'] for r in read(MEDIA_MAP)}
     blocked = {key(r['original_url']) for r in read(DATA / 'known_women_links.csv')}
     blocked.update(key(url) for d in decisions['by_file'].values() for url in d['excluded_urls'])
     # Include even previously removed slots so a trim can never be undone.
@@ -97,21 +113,28 @@ def galleries(sources, decisions, audit_path=None):
                 continue
             status = scan_status(edit)
         if status in ('ready', 'translate', 'scan'):
+            if status == 'translate' and url in published:
+                url = media_url(url, published[url])
+                status = 'published'
             result[offer].append((match[1], url, status))
-            blocked.add(key(url))
+            blocked.add(key(row['img link']))
     return result
 
 
 def append_photos(images, raw, extras, pending):
     sellers = {m[1] for url in images if (m := PHOTO.fullmatch(url))}
+    published = []
     for offer in dict.fromkeys(re.findall(r'\d+', raw['Product IDs (all variants)'])):
         for seller, url, status in extras.get(offer, ()):
             if seller not in sellers:
                 continue
             if status == 'ready':
                 images.append(url)
+            elif status == 'published':
+                published.append(url)
             else:
                 pending.append((offer, url, status))
+    images.extend(published)
 
 
 if __name__ == '__main__':
