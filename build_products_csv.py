@@ -344,7 +344,7 @@ def load_decisions(path: pathlib.Path) -> dict:
     ``exclude_product`` মানে পুরো পণ্য বাদ। ``exclude_variants_only`` মানে
     শুধু ``excluded_urls``-এর ছবি বাদ।
     """
-    out = {"file_offers": {}, "by_offer": {}, "by_name": {}, "stats": {"rows": 0, "usable": 0}}
+    out = {"file_offers": {}, "by_file": {}, "by_offer": {}, "by_name": {}, "stats": {"rows": 0, "usable": 0}}
     if not path.is_file():
         out["stats"]["missing"] = str(path)
         return out
@@ -363,14 +363,15 @@ def load_decisions(path: pathlib.Path) -> dict:
                 continue
             rec = {
                 "decision": decision,
-                "manual_keep": decision == "keep" and r.get("manual_override") == "true",
                 "excluded_urls": _split(r.get("excluded_image_urls", "")),
                 "excluded_variants": _split(r.get("excluded_variants", "")),
                 "note": (r.get("note") or "").strip(),
             }
             offer = (r.get("offer_id") or "").strip()
             if offer:
-                out["file_offers"][r.get("file name", "")] = offer
+                filename = r.get("file name", "")
+                out["file_offers"][filename] = offer
+                out["by_file"][filename] = rec
                 prev = out["by_offer"].get(offer)
                 # একই offer-এ একাধিক সারি → সবচেয়ে কঠোর সিদ্ধান্ত জেতে
                 if prev is None or _severity(rec) > _severity(prev):
@@ -422,6 +423,7 @@ def build_rows(src_csv: Path = SRC_CSV, decisions: dict | None = None, audit_pat
     kept_columns = [c for c in source_fields if c not in DROP_COLUMNS]
 
     stats = {
+        "pending": [],
         "source_rows": len(source_rows),
         "removed_products": [],
         "removed_images": [],
@@ -498,7 +500,7 @@ def build_rows(src_csv: Path = SRC_CSV, decisions: dict | None = None, audit_pat
                     stats["decisions_applied"] += 1
 
         if images:
-            append_photos(images, raw, extras)
+            append_photos(images, raw, extras, stats["pending"])
         images = [cleaned.get(url, url) for url in images]
         src_min = float(raw.get("Source Price Min (USD)") or 0)
         src_max = float(raw.get("Source Price Max (USD)") or 0) or src_min
@@ -593,6 +595,7 @@ def main() -> None:
         help="সিদ্ধান্ত প্রয়োগ না করে শুধু কাঁচা ডেটা থেকে বানাও (পুরোনো আচরণ)",
     )
     p.add_argument("--image-audit", type=Path, help="Optional image_audit_report.csv for additional reviewed photos")
+    p.add_argument("--pending", type=Path, help="Write matched photos waiting for scan or translation")
     args = p.parse_args()
 
     decisions = None
@@ -605,6 +608,11 @@ def main() -> None:
     rows, stats = build_rows(Path(args.input), decisions=decisions, audit_path=args.image_audit)
     report(rows, stats)
     if not args.check:
+        if args.pending:
+            with args.pending.open("w", encoding="utf-8", newline="") as fh:
+                writer = csv.writer(fh, lineterminator="\n")
+                writer.writerow(["offer_id", "img link", "status"])
+                writer.writerows(stats["pending"])
         write_csv(rows, Path(args.output))
         print(f"written -> {args.output}")
 

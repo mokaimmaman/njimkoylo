@@ -111,13 +111,19 @@ python3 build_products_csv.py --check    # শুধু সারাংশ দ�
 সোর্সের variant IDs এবং ছবির seller ID মিলতে হয়। আগে বাদ দেওয়া সোর্স ছবি,
 একাধিক ফাইলে থাকা ছবি এবং একই ছবির resize URL নতুন করে যোগ হয় না।
 
-পূর্ণ রিপোর্ট ছাড়া শুধু হাতে `keep` করা অফারের `manual_review_edits.csv`-এ
-পর্যালোচিত, বর্গাকার পণ্যের ছবিই প্রার্থী। এটি factory শনাক্তকরণের বিকল্প নয়।
-পূর্ণ ছবি-অডিট দিয়ে আলাদা CSV পরীক্ষা করতে:
+`data/gallery_audit.csv` হলো [পূর্ণ রিপোর্ট](https://github.com/mokaimmaman/fiad-shop-media/blob/d39421d44242ca10adc1481d4cb88b46d5eedfbf/Result/image_audit_report.csv.txt) থেকে বাছাই করা ছোট সূচি। এটি দিয়ে স্বাভাবিক rebuild চলে।
+শুধু `product_photo`, gallery/variant/detail_top/detail_mid, অন্তত 400×400,
+এক অফারে সীমিত ও compliance ফ্ল্যাগবিহীন ছবিই সূচিতে আসে।
+`manual_review_edits.csv`-এর সিদ্ধান্ত স্ক্যানের আগে প্রাধান্য পায়।
+শুধু `ready` ছবি প্রকাশিত হয়। `unscanned` মানে নিরাপদ নয়।
+
+সূচি পুনর্নির্মাণ ও অপেক্ষমাণ তালিকা হালনাগাদ:
 
 ```sh
-python3 build_products_csv.py --image-audit audit_work/image_audit_report.csv --output audit_work/preview.csv
+python3 product_gallery.py audit_work/image_audit_report.csv.txt --scan audit_work/image_scan_report.csv
+python3 build_products_csv.py --pending output/gallery_pending.csv
 ```
 
-এই মোডে রিপোর্টের `product_photo`, gallery/variant/detail_top/detail_mid ভূমিকা,
-সফল স্ক্যান ও ঝুঁকি ফ্ল্যাগ পরীক্ষা বাধ্যতামূলক। রিপোর্টটি শুধু ঐ রানেই ব্যবহৃত হয়।
+পৃথক স্ক্যান না থাকলে `--scan` বাদ দিন। সেক্ষেত্রে পূর্ণ অডিটে অনুপস্থিত স্ক্যানের
+ফল `scan` হিসেবেই থাকবে। `translate` ছবি অনুবাদ না হওয়া পর্যন্ত প্রকাশ করা হবে না।
+`--image-audit` দিয়ে build চালালে শুধু সেই রানে সূচির বদলে সরাসরি অডিট ব্যবহৃত হয়।
