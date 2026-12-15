@@ -33,3 +33,13 @@ class PublishTests(unittest.TestCase):
                         {**new, 'Image Count': '3', 'Image 3': 'new'}]:
             with self.assertRaises(ValueError):
                 validate([old], [invalid], {'new'})
+
+    def test_spillover_and_capacity(self):
+        from publish_gallery import allocate, CATALOG_REPO, MEDIA_REPO
+        sizes = {'first': 50000, 'second': 50000, 'wait': 50000}
+        batches = allocate(sizes, 150000, 550000)
+        self.assertEqual(batches[MEDIA_REPO], ['first'])
+        self.assertEqual(batches[CATALOG_REPO], ['second'])
+        url = media_url('second', 'a' * 40, CATALOG_REPO)
+        self.assertIn('njimkoylo@' + 'a' * 40 + '/gallery-images/', url)
+        self.assertFalse(any(allocate(sizes, 1, 1).values()))
