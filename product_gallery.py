@@ -24,6 +24,8 @@ INDEX = DATA / 'gallery_audit.csv'
 
 
 MEDIA_REPO = 'mokaimmaman/njimkoylo2'
+CATALOG_REPO = 'mokaimmaman/njimkoylo'
+MEDIA_DIRS = {MEDIA_REPO: 'cleaned-images', CATALOG_REPO: 'gallery-images'}
 MEDIA_MAP = DATA / 'gallery_media.csv'
 
 
@@ -31,10 +33,10 @@ def media_filename(url):
     return 'img_' + hashlib.sha1(url.encode()).hexdigest()[:14] + '.webp'
 
 
-def media_url(url, revision):
+def media_url(url, revision, repo=MEDIA_REPO):
     if not re.fullmatch('[0-9a-f]{40}', revision):
         raise ValueError('Expected an immutable media commit')
-    return f'https://cdn.jsdelivr.net/gh/{MEDIA_REPO}@{revision}/cleaned-images/{media_filename(url)}'
+    return f'https://cdn.jsdelivr.net/gh/{repo}@{revision}/{MEDIA_DIRS[repo]}/{media_filename(url)}'
 
 
 def product_photo(audit):
@@ -82,7 +84,9 @@ def galleries(sources, decisions, audit_path=None):
     manual = {(r['file name'], r['img link']): r for r in read(DATA / 'manual_review_edits.csv')}
     records = audit_index(audit_path, links) if audit_path else read(INDEX)
     statuses = {(r['offer_id'], r['img link']): r['status'] for r in records}
-    published = {r['img link']: r['commit'] for r in read(MEDIA_MAP)}
+    # Existing two-column mappings all refer to the media repository.
+    published = {r['img link']: media_url(r['img link'], r['commit'], r.get('repo', MEDIA_REPO))
+                 for r in read(MEDIA_MAP)}
     blocked = {key(r['original_url']) for r in read(DATA / 'known_women_links.csv')}
     blocked.update(key(url) for d in decisions['by_file'].values() for url in d['excluded_urls'])
     # Include even previously removed slots so a trim can never be undone.
@@ -114,7 +118,7 @@ def galleries(sources, decisions, audit_path=None):
             status = scan_status(edit)
         if status in ('ready', 'translate', 'scan'):
             if status == 'translate' and url in published:
-                url = media_url(url, published[url])
+                url = published[url]
                 status = 'published'
             result[offer].append((match[1], url, status))
             blocked.add(key(row['img link']))

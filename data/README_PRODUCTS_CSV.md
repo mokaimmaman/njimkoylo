@@ -142,3 +142,10 @@ fine-grained token বানিয়ে `njimkoylo`-এর Actions secret `GALL
 আগে media push ও SHA যাচাই, তারপর মূল রিপোতে `data/gallery_media.csv`, `data/products.csv`
 ও অপেক্ষমাণ তালিকা প্রকাশ পায়। দ্বিতীয় push আটকে গেলে সর্বশেষ main থেকে পুনরায় চালান।
 পুরনো ছবি বা রিপোর্ট মুছবেন না। প্রক্রিয়া শেষ হলে অস্থায়ী token বাতিল করুন।
+
+`all`-সহ যেকোনো ব্যাচে `njimkoylo2/cleaned-images`-এ জায়গা কম হলে
+বাকি ছবি `njimkoylo/gallery-images`-এ যায়। ছবির মান কমে না। সূচিতে
+`repo` না থাকলে পুরোনো লিংকগুলো `njimkoylo2`-এর বলে গণ্য হয়। দুই রিপোতে
+যথাক্রমে ১০০ KB এবং ৫০০ KB সংরক্ষিত রেখে ছবি ভাগ হয়, তারপর চূড়ান্ত
+CSV-সহ উভয় Git tree পুনরায় পরীক্ষা হয়। জায়গা না হলে অতিরিক্ত ছবিগুলো
+`output/gallery_pending.csv`-এ থেকে যায়।

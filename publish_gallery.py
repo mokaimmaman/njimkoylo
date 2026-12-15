@@ -7,7 +7,8 @@ import subprocess
 import sys
 from pathlib import Path
 
-from product_gallery import (DATA, MEDIA_MAP, MEDIA_REPO, PHOTO, ROOT, media_filename,
+from product_gallery import (CATALOG_REPO, DATA, MEDIA_DIRS, MEDIA_MAP, MEDIA_REPO,
+                             PHOTO, ROOT, media_filename,
                              media_url, read)
 
 QUEUE = ROOT / 'output/gallery_pending.csv'
@@ -26,6 +27,22 @@ def check_budget(repo):
     print(f'{repo.name}: {total:,} / {CAP:,} bytes')
     if total >= CAP:
         raise ValueError('50 MB limit reached. Nothing pushed. Review sizes before retrying.')
+    return CAP - total - 1
+
+
+def allocate(sizes, media_free, catalog_free):
+    # Leave room for GitHub metadata and the rebuilt CSV, including wider rows.
+    media_free -= 100_000
+    catalog_free -= 500_000
+    batches = {MEDIA_REPO: [], CATALOG_REPO: []}
+    for url, size in sizes.items():
+        if size <= media_free:
+            batches[MEDIA_REPO].append(url)
+            media_free -= size
+        elif size <= catalog_free:
+            batches[CATALOG_REPO].append(url)
+            catalog_free -= size
+    return batches
 
 
 def prepare(work, limit):
@@ -64,33 +81,70 @@ def stage(work, media):
         files[url] = name
     if not files:
         raise ValueError('No confirmed cleaned images; check the reports')
-    target = media / 'cleaned-images'
-    if target.is_symlink():
-        raise ValueError('Unexpected media directory')
-    target.mkdir(exist_ok=True)
-    for name in files.values():
-        if (target / name).is_symlink():
-            raise ValueError(name)
-        shutil.copyfile(work / 'cleaned-images' / name, target / name)
-    git(media, 'add', '--', *['cleaned-images/' + name for name in files.values()])
-    check_budget(media)
-    if git(media, 'diff', '--cached', '--name-only'):
-        git(media, 'commit', '-m', f'Publish {len(files)} cleaned gallery WebPs')
-    revision = git(media, 'rev-parse', 'HEAD')
-    tracked = set(git(media, 'ls-tree', '-r', '--name-only', revision).splitlines())
-    if any('cleaned-images/' + name not in tracked for name in files.values()):
-        raise ValueError('Untracked media')
+    source = work / 'cleaned-images'
+    sizes = {url: (source / name).stat().st_size for url, name in files.items()}
+    # If the media push succeeded but the catalogue push failed, reuse those
+    # immutable files on retry instead of charging their bytes a second time.
+    existing = media / MEDIA_DIRS[MEDIA_REPO]
+    reused = [url for url, name in files.items() if (existing / name).is_file()]
+    for url in reused:
+        del sizes[url]
+    batches = allocate(sizes, check_budget(media), check_budget(ROOT))
+    batches[MEDIA_REPO].extend(reused)
+    new_rows = []
+    expected = set()
+    for repo, urls in batches.items():
+        if not urls:
+            continue
+        directory = media if repo == MEDIA_REPO else ROOT
+        folder = MEDIA_DIRS[repo]
+        target = directory / folder
+        if target.is_symlink():
+            raise ValueError('Unexpected gallery directory')
+        target.mkdir(exist_ok=True)
+        paths = []
+        for url in urls:
+            name = files[url]
+            dest = target / name
+            if dest.is_symlink():
+                raise ValueError(name)
+            if dest.exists():
+                if dest.read_bytes() != (source / name).read_bytes():
+                    raise ValueError(f'Refusing to replace existing {name}')
+            else:
+                shutil.copyfile(source / name, dest)
+            paths.append(f'{folder}/{name}')
+        git(directory, 'add', '--', *paths)
+        check_budget(directory)
+        # Commit images separately so their links can pin the exact revision.
+        if git(directory, 'diff', '--cached', '--name-only'):
+            git(directory, 'commit', '-m', f'Publish {len(urls)} cleaned gallery WebPs')
+        revision = git(directory, 'rev-parse', 'HEAD')
+        tracked = set(git(directory, 'ls-tree', '-r', '--name-only', revision).splitlines())
+        if not tracked.issuperset(paths):
+            raise ValueError('Untracked media')
+        print(f'{repo}: {len(urls)} images at {revision}')
+        new_rows.extend((url, revision, repo) for url in urls)
+        expected.update(media_url(url, revision, repo) for url in urls)
+    if not new_rows:
+        raise ValueError('No capacity left under 50 MB; nothing pushed')
+    if len(new_rows) < len(files):
+        print(f'::warning::{len(files)-len(new_rows)} pictures left pending for space')
     before = read(PRODUCTS)
-    with MEDIA_MAP.open('a', newline='', encoding='utf-8') as fh:
-        csv.writer(fh, lineterminator='\n').writerows((url, revision) for url in files)
+    previous = read(MEDIA_MAP)
+    with MEDIA_MAP.open('w', newline='', encoding='utf-8') as fh:
+        writer = csv.writer(fh, lineterminator='\n')
+        writer.writerow(['img link', 'commit', 'repo'])
+        writer.writerows((r['img link'], r['commit'], r.get('repo', MEDIA_REPO)) for r in previous)
+        writer.writerows(new_rows)
     subprocess.run([sys.executable, 'build_products_csv.py', '--pending', QUEUE], cwd=ROOT, check=True)
     remaining = {r['img link'] for r in read(QUEUE)}
-    if remaining != allowed - files.keys():
+    if remaining != allowed - {row[0] for row in new_rows}:
         raise ValueError('Queue changed unexpectedly')
-    validate(before, read(PRODUCTS), {media_url(url, revision) for url in files})
+    validate(before, read(PRODUCTS), expected)
     git(ROOT, 'add', '--', MEDIA_MAP, PRODUCTS, QUEUE)
     check_budget(ROOT)
-    print(f'Prepared {len(files)} images at {revision}; {len(remaining)} still pending')
+    print(f'Prepared {len(new_rows)} images; {len(remaining)} still pending')
 
 
 def validate(before, after, expected):
