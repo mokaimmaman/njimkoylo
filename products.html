@@ -108,10 +108,12 @@
                 <span class="text-xs font-medium text-gray-600 mr-1 dark:text-gray-300">Sort:</span>
                 <select id="sort-select" class="px-3 py-1.5 text-xs border border-gray-300 dark:border-zinc-700 rounded-full bg-white dark:bg-zinc-900">
                     <option value="default">Default</option>
+                    <option value="candidates">Potential picks: most offers</option>
                     <option value="price-asc">Price: Low to High</option>
                     <option value="price-desc">Price: High to Low</option>
                     <option value="name-asc">Name: A-Z</option>
                 </select>
+                <span class="text-[10px] text-gray-500 dark:text-gray-400">Potential picks use offer count, not verified sales.</span>
             </div>
         </div>
     </section>
@@ -200,6 +202,8 @@
        CSV -> Product list (GitHub থেকে লাইভ লোড)
        • ডেটা আসে data/products.csv থেকে — রিপো: mokaimmaman/njimkoylo
        • একাধিক সোর্স চেষ্টা করা হয়: raw.githubusercontent -> jsDelivr -> লোকাল
+       • কার্ডে ক্লিক করলে product-detail.html?sku=<SKU> তৈরি হয়; ডিটেইল পেইজ
+         একই data/products.csv থেকে SKU মিলিয়ে পণ্যের তথ্য লোড করে।
        • DOM-এ কার্ড BATCH টা করে বসে -> স্ক্রল করে নিচে গেলে পরের ব্যাচ।
        • সার্চ পুরো ডেটাসেটে চলে, শুধু লোড হওয়াগুলোর উপর নয় => কিছুই বাদ পড়ে না।
        ===================================================================== */
@@ -210,18 +214,16 @@
         var GH_REPO = 'mokaimmaman/njimkoylo';
         var GH_BRANCH = PARAMS.get('branch') || 'main';
         var CSV_PATH = 'data/products.csv';
-
-        // যে ব্রাঞ্চগুলো ক্রমান্বয়ে চেষ্টা করা হবে (main আগে, তারপর master)
         var CSV_BRANCHES = [GH_BRANCH];
-        ['main', 'master'].forEach(function (b) {
-            if (CSV_BRANCHES.indexOf(b) === -1) CSV_BRANCHES.push(b);
-        });
-
-        // page-এর পাশেই ফাইল থাকলে সেটাই আগে, তারপর raw.githubusercontent, তারপর jsDelivr
-        var CSV_SOURCES = [PARAMS.get('csv') || CSV_PATH];
+        if (GH_BRANCH !== 'main') CSV_BRANCHES.push('main');
+        var CSV_SOURCES = [];
+        if (PARAMS.get('csv')) CSV_SOURCES.push(PARAMS.get('csv'));
+        // An explicit branch must take precedence over a potentially stale local CSV.
+        if (!PARAMS.get('branch')) CSV_SOURCES.push(CSV_PATH);
         CSV_BRANCHES.forEach(function (b) {
-            CSV_SOURCES.push('https://raw.githubusercontent.com/' + GH_REPO + '/' + b + '/' + CSV_PATH);
-            CSV_SOURCES.push('https://cdn.jsdelivr.net/gh/' + GH_REPO + '@' + b + '/' + CSV_PATH);
+            var encoded = b.split('/').map(encodeURIComponent).join('/');
+            CSV_SOURCES.push('https://raw.githubusercontent.com/' + GH_REPO + '/' + encoded + '/' + CSV_PATH);
+            CSV_SOURCES.push('https://cdn.jsdelivr.net/gh/' + GH_REPO + '@' + encoded + '/' + CSV_PATH);
         });
 
         // CSV-র যে কলামগুলো ব্যবহার করা হয় (নাম বদলালে শুধু এখানে বদলাতে হবে)
@@ -245,7 +247,7 @@
             '<text x="200" y="205" text-anchor="middle" font-family="Arial,sans-serif" font-size="20" fill="#9ca3af">No image</text></svg>');
 
         // ছবি: CSV-তে পুরো URL থাকলে সেটাই, নইলে jsDelivr CDN
-        var CDN = 'https://cdn.jsdelivr.net/gh/' + GH_REPO + '@' + GH_BRANCH + '/';
+        var CDN = 'https://cdn.jsdelivr.net/gh/' + GH_REPO + '@' + CSV_BRANCHES[0] + '/';
         function imgUrl(src) {
             if (!src) return PLACEHOLDER;
             if (/^https?:\/\//i.test(src) || src.indexOf('data:') === 0) return src;
@@ -303,7 +305,10 @@
                     name: name,
                     price: isNaN(price) ? 0 : price,
                     img: imgUrl(cell(row, F.image)),
-                    cat: cell(row, F.category) || 'Other'
+                    cat: cell(row, F.category) || 'Other',
+                    offers: parseInt(cell(row, 'Offers (n)'), 10) || 0,
+                    variants: parseInt(cell(row, 'Variant Count'), 10) || 0,
+                    images: parseInt(cell(row, F.imageCount), 10) || 0
                 });
             }
             return out;
@@ -346,6 +351,7 @@
         var rendered = 0;
         var busy = false;
         var done = false;
+        var viewVersion = 0;
 
         /* ---------------- filter + sort ---------------- */
         function buildView() {
@@ -362,7 +368,10 @@
                 return true;
             });
 
-            if (currentSort === 'price-asc') list.sort(function (a, b) { return a.price - b.price; });
+            if (currentSort === 'candidates') list.sort(function (a, b) {
+                return b.offers - a.offers || b.variants - a.variants || b.images - a.images || a.sku.localeCompare(b.sku);
+            });
+            else if (currentSort === 'price-asc') list.sort(function (a, b) { return a.price - b.price; });
             else if (currentSort === 'price-desc') list.sort(function (a, b) { return b.price - a.price; });
             else if (currentSort === 'name-asc') list.sort(function (a, b) { return a.name.localeCompare(b.name); });
 
@@ -378,9 +387,21 @@
             return u;
         }
 
+        // আগের পেইজ থেকে কী রিকুয়েস্ট যাচ্ছে তা query string-এ স্পষ্ট রাখি।
+        // ?branch / ?ref / ?product_discount / ?csv থাকলে ডিটেইল পেইজেও পৌঁছে দিই।
+        function detailHref(sku) {
+            var href = 'product-detail.html?sku=' + encodeURIComponent(sku);
+            ['branch', 'ref', 'product_discount'].forEach(function (key) {
+                var value = PARAMS.get(key);
+                if (value) href += '&' + key + '=' + encodeURIComponent(value);
+            });
+            if (PARAMS.get('csv')) href += '&catalog=' + encodeURIComponent(PARAMS.get('csv'));
+            return href;
+        }
+
         /* ---------------- card ---------------- */
         function card(p) {
-            var href = encodeURIComponent(p.sku) + '.html';
+            var href = detailHref(p.sku);
             return '<div class="custom-card bg-white dark:bg-zinc-900 rounded-md flex flex-col h-full overflow-hidden">' +
                 '<a href="' + href + '" class="relative w-full aspect-square overflow-hidden bg-gray-100 dark:bg-zinc-800 block">' +
                     '<img src="' + esc(thumb(p.img)) + '" alt="' + esc(p.name) + '" loading="lazy" decoding="async" ' +
@@ -433,7 +454,9 @@
             var slice = view.slice(rendered, rendered + BATCH);
             var html = slice.map(card).join('');
 
+            var version = viewVersion;
             requestAnimationFrame(function () {
+                if (version !== viewVersion) return;
                 grid.insertAdjacentHTML('beforeend', html);
                 rendered += slice.length;
                 if (rendered >= view.length) done = true;
@@ -471,9 +494,15 @@
                         if (window.FiadAPI && window.FiadAPI.cart && window.FiadAPI.cart.add) {
                             window.FiadAPI.cart.add({ id: p.sku, name: p.name, basePrice: p.price, images: [p.img], sku: p.sku }, 1, null);
                         } else {
-                            var el = $('cart-count');
-                            if (el) el.textContent = (parseInt(el.textContent, 10) || 0) + 1;
-                            if (window.FiadAPI && window.FiadAPI.toast) window.FiadAPI.toast('Added: ' + p.name, 'success');
+                            try {
+                                var cart = JSON.parse(localStorage.getItem('fiad_cart') || '[]');
+                                var item = cart.find(function (entry) { return String(entry.id) === p.sku; });
+                                if (item) item.quantity = (Number(item.quantity) || 0) + 1;
+                                else cart.push({ id: p.sku, sku: p.sku, name: p.name, price: p.price, basePrice: p.price, image_url: p.img, images: [p.img], quantity: 1 });
+                                localStorage.setItem('fiad_cart', JSON.stringify(cart));
+                                var el = $('cart-count');
+                                if (el) el.textContent = cart.reduce(function (total, entry) { return total + (Number(entry.quantity) || 0); }, 0);
+                            } catch (err) { alert('Unable to save the cart in this browser.'); }
                         }
                     });
                 })(carts[i]);
@@ -488,6 +517,14 @@
                         var p = bySku(btn.getAttribute('data-sku'));
                         if (window.FiadAPI && window.FiadAPI.wishlist && p) {
                             window.FiadAPI.wishlist.toggle({ id: p.sku, name: p.name, basePrice: p.price, images: [p.img] });
+                        } else if (p) {
+                            try {
+                                var list = JSON.parse(localStorage.getItem('fiad_wishlist') || '[]');
+                                var at = list.findIndex(function (item) { return String(item.id) === p.sku; });
+                                if (at >= 0) list.splice(at, 1);
+                                else list.push({ id: p.sku, sku: p.sku, name: p.name, price: p.price, basePrice: p.price, image_url: p.img, images: [p.img] });
+                                localStorage.setItem('fiad_wishlist', JSON.stringify(list));
+                            } catch (err) { alert('Unable to save the wishlist in this browser.'); return; }
                         }
                         var icon = btn.querySelector('i');
                         if (!icon) return;
@@ -530,6 +567,7 @@
 
         /* ---------------- reset ---------------- */
         function restart() {
+            viewVersion++;
             buildView();
             rendered = 0;
             done = false;
